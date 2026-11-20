@@ -14,6 +14,9 @@ import {
   Video,
   BookOpen,
   Volume2,
+  Code2,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { NavTab } from '../../types';
@@ -28,12 +31,23 @@ export const AgentPanel: React.FC = () => {
     setActiveTab,
     setActiveDirective,
     businessInfo,
+    addToast,
   } = useApp();
 
   const [input, setInput] = useState('');
   const [attachment, setAttachment] = useState<string | null>(null);
+  const [copiedCodeId, setCopiedCodeId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCopyCode = (code: string, id: string) => {
+    navigator.clipboard.writeText(code);
+    setCopiedCodeId(id);
+    if (addToast) {
+      addToast('Code Copied', 'Snippet copied to clipboard', 'info');
+    }
+    setTimeout(() => setCopiedCodeId(null), 2000);
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -65,7 +79,15 @@ export const AgentPanel: React.FC = () => {
 
   const handleActionChipClick = (actionText: string) => {
     const lower = actionText.toLowerCase();
-    if (lower.includes('customer') || lower.includes('find') || lower.includes('scan') || lower.includes('lead')) {
+    if (lower.includes('book') && (lower.includes('cover') || lower.includes('focus') || lower.includes('title'))) {
+      sendChatMessage('Check the main focus of the book created in the books directory, and create a beautiful book cover reflecting the main focus and the title.');
+    } else if (lower.includes('brochure') && (lower.includes('blue') || lower.includes('gradient'))) {
+      sendChatMessage('Create a brochure in the images directive in blue gradient color.');
+    } else if (lower.includes('code') || lower.includes('react') || lower.includes('typescript')) {
+      sendChatMessage('Write a React component in TypeScript for an autonomous customer discovery pipeline.');
+    } else if (lower.includes('essay') || lower.includes('article')) {
+      sendChatMessage('Write a persuasive thought-leadership essay on why automated customer discovery outperforms traditional outbound SDR teams.');
+    } else if (lower.includes('customer') || lower.includes('find') || lower.includes('scan') || lower.includes('lead')) {
       setActiveTab('studio');
       setActiveDirective('create-leads');
       sendChatMessage(`Let's create leads for ${businessInfo.companyName}`);
@@ -155,6 +177,27 @@ export const AgentPanel: React.FC = () => {
             {/* Quick Action Chips Bar */}
             <div className="px-4 py-2.5 border-b border-white/5 bg-white/[0.01] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button
+                onClick={() => handleActionChipClick('Book Cover from Focus')}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/30 text-pink-300 text-[11px] font-semibold shrink-0 transition-colors cursor-pointer"
+              >
+                <BookOpen className="w-3 h-3 text-pink-400" />
+                <span>Book Cover from Focus</span>
+              </button>
+              <button
+                onClick={() => handleActionChipClick('Blue Gradient Brochure')}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-300 text-[11px] font-semibold shrink-0 transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3 text-blue-400" />
+                <span>Blue Gradient Brochure</span>
+              </button>
+              <button
+                onClick={() => handleActionChipClick('Write Code')}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-[11px] font-semibold shrink-0 transition-colors cursor-pointer"
+              >
+                <Code2 className="w-3 h-3 text-cyan-400" />
+                <span>Write Code</span>
+              </button>
+              <button
                 onClick={() => handleActionChipClick('Find Customers')}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/25 text-indigo-300 text-[11px] font-medium shrink-0 transition-colors cursor-pointer"
               >
@@ -163,7 +206,7 @@ export const AgentPanel: React.FC = () => {
               </button>
               <button
                 onClick={() => handleActionChipClick('Create Image')}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/25 text-pink-300 text-[11px] font-medium shrink-0 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 text-purple-300 text-[11px] font-medium shrink-0 transition-colors cursor-pointer"
               >
                 <Image className="w-3 h-3" />
                 <span>Create Image</span>
@@ -177,17 +220,10 @@ export const AgentPanel: React.FC = () => {
               </button>
               <button
                 onClick={() => handleActionChipClick('Create Video')}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/25 text-cyan-300 text-[11px] font-medium shrink-0 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 text-[11px] font-medium shrink-0 transition-colors cursor-pointer"
               >
                 <Video className="w-3 h-3" />
                 <span>Create Video</span>
-              </button>
-              <button
-                onClick={() => handleActionChipClick('Create Brochure')}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 text-[11px] font-medium shrink-0 transition-colors cursor-pointer"
-              >
-                <BookOpen className="w-3 h-3" />
-                <span>Brochure</span>
               </button>
             </div>
 
@@ -210,10 +246,10 @@ export const AgentPanel: React.FC = () => {
                       )}
 
                       <div
-                        className={`rounded-2xl p-3.5 text-xs leading-relaxed shadow-sm ${
+                        className={`rounded-2xl p-3.5 text-xs leading-relaxed ${
                           isAgent
-                            ? 'bg-white/[0.06] border border-white/10 text-slate-100 rounded-tl-sm'
-                            : 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-tr-sm shadow-indigo-500/20'
+                            ? 'bg-transparent border-0 text-slate-100 rounded-tl-sm px-1 shadow-none'
+                            : 'bg-indigo-600/20 border-2 border-indigo-400 text-white rounded-tr-sm shadow-md shadow-indigo-500/10'
                         }`}
                       >
                         {msg.attachmentName && (
@@ -223,7 +259,83 @@ export const AgentPanel: React.FC = () => {
                           </div>
                         )}
 
-                        <div className="whitespace-pre-wrap">{msg.text}</div>
+                        {/* Message text with code block parsing & copy button */}
+                        <div className="space-y-2">
+                          {(() => {
+                            if (!isAgent || !msg.text.includes('```')) {
+                              return <div className="whitespace-pre-wrap">{msg.text}</div>;
+                            }
+                            const parts = msg.text.split(/(```[\s\S]*?```)/g);
+                            return parts.map((part, pIdx) => {
+                              if (part.startsWith('```') && part.endsWith('```')) {
+                                const rawLines = part.slice(3, -3).trim().split('\n');
+                                const language = rawLines[0].trim() || 'code';
+                                const code = rawLines.slice(1).join('\n');
+                                const snippetId = `${msg.id}-code-${pIdx}`;
+                                const isCopied = copiedCodeId === snippetId;
+
+                                return (
+                                  <div key={pIdx} className="my-2.5 rounded-xl overflow-hidden border border-white/15 bg-black/90 shadow-lg">
+                                    <div className="px-3 py-1.5 bg-white/[0.08] border-b border-white/10 flex items-center justify-between">
+                                      <div className="flex items-center gap-1.5">
+                                        <Code2 className="w-3 h-3 text-cyan-400" />
+                                        <span className="text-[10px] font-mono text-cyan-300 font-bold uppercase">{language}</span>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyCode(code, snippetId)}
+                                        className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold transition-all cursor-pointer"
+                                      >
+                                        {isCopied ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5 text-slate-300" />}
+                                        <span>{isCopied ? 'Copied' : 'Copy'}</span>
+                                      </button>
+                                    </div>
+                                    <pre className="p-3 overflow-x-auto text-[11px] font-mono text-slate-200 leading-relaxed max-h-64">
+                                      <code>{code}</code>
+                                    </pre>
+                                  </div>
+                                );
+                              }
+                              return <div key={pIdx} className="whitespace-pre-wrap">{part}</div>;
+                            });
+                          })()}
+                        </div>
+
+                        {/* Action Artifact Card (e.g. Generated Book Cover or Blue Gradient Brochure) */}
+                        {isAgent && msg.actionArtifact && (
+                          <div className="mt-3 p-3.5 rounded-2xl bg-black/70 border border-indigo-500/30 shadow-xl space-y-2.5">
+                            {msg.actionArtifact.imageUrl && (
+                              <div className="relative rounded-xl overflow-hidden aspect-video bg-black/50 border border-white/10 group">
+                                <img
+                                  src={msg.actionArtifact.imageUrl}
+                                  alt={msg.actionArtifact.title}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                                <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-md bg-black/80 backdrop-blur-md text-[10px] font-bold text-indigo-300 border border-white/20 flex items-center gap-1">
+                                  <Sparkles className="w-2.5 h-2.5 text-pink-400" />
+                                  <span>{msg.actionArtifact.badge || 'Generated Asset'}</span>
+                                </div>
+                              </div>
+                            )}
+                            <div>
+                              <h4 className="text-xs font-bold text-white tracking-wide">{msg.actionArtifact.title}</h4>
+                              <p className="text-[11px] text-slate-300 leading-snug mt-0.5">{msg.actionArtifact.description}</p>
+                            </div>
+                            {msg.actionArtifact.directiveTarget && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveTab('studio');
+                                  setActiveDirective(msg.actionArtifact!.directiveTarget!);
+                                }}
+                                className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-md shadow-indigo-500/20 transition-all cursor-pointer"
+                              >
+                                <span>Open in {msg.actionArtifact.directiveTarget.replace('create-', '').toUpperCase()} Directive</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {/* Interactive Suggestion Buttons */}
                         {isAgent && msg.suggestedActions && msg.suggestedActions.length > 0 && (

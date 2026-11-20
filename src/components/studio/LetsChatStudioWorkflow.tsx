@@ -760,13 +760,13 @@ Ask me to generate complete TypeScript/React code, synthesize an app from your b
                 <div
                   className={`max-w-2xl sm:max-w-3xl rounded-3xl p-4 sm:p-5 ${
                     isUser
-                      ? 'bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white shadow-lg shadow-indigo-600/20 ml-8'
-                      : 'bg-white/[0.04] border border-white/10 text-slate-200 mr-8'
+                      ? 'bg-gradient-to-r from-indigo-600/20 via-purple-600/20 to-pink-600/20 border-2 border-indigo-400 text-white shadow-lg shadow-indigo-500/10 ml-8'
+                      : 'bg-transparent border-0 text-slate-100 mr-8 px-1'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-bold text-white/90">
-                      {isUser ? 'You' : "Let's Chat Agent"}
+                      {isUser ? 'You' : "Reach Assistant"}
                     </span>
                     <span className="text-[10px] text-white/50">{msg.timestamp}</span>
                   </div>

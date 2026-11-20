@@ -894,11 +894,11 @@ export const SettingsModule: React.FC = () => {
                 </div>
               </div>
 
-              {/* Step-by-Step Requirements for Google Play Store & Apple App Store */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              {/* Step-by-Step Requirements for Google Play Store & Apple App Store (Unboxed) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-xs">
                 {/* Google Play Store Requirements */}
-                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between pb-1.5">
                     <span className="font-extrabold text-white flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-400" />
                       <span>Google Play Store Deployment Requirements</span>
@@ -916,8 +916,8 @@ export const SettingsModule: React.FC = () => {
                 </div>
 
                 {/* Apple App Store Requirements */}
-                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between pb-1.5">
                     <span className="font-extrabold text-white flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-blue-400" />
                       <span>Apple App Store Deployment Requirements</span>
@@ -938,18 +938,18 @@ export const SettingsModule: React.FC = () => {
           )}
 
           {/* ========================================================= */}
-          {/* 7. CREATE WEBSITES SETTINGS (Google Platform Hosting & Source Code) */}
+          {/* 7. CREATE WEBSITES SETTINGS (Free Domains & HTTPS Hosting) */}
           {/* ========================================================= */}
           {activeSection === 'create-websites' && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              <div className="border-b border-white/10 pb-4 flex items-center justify-between">
+              <div className="border-b border-white/10 pb-4 flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-base font-extrabold text-white flex items-center gap-2">
                     <Globe className="w-5 h-5 text-teal-400" />
-                    <span>Website Google Platform Deployment & Hosting</span>
+                    <span>Website Publishing & Custom Domain Configuration</span>
                   </h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Deploy full responsive websites directly to Google Cloud platforms with custom domain mapping.
+                    Publish directly from the Website Directory onto free agent domains with automatic HTTPS:// enforcement or connect your custom domain.
                   </p>
                 </div>
 
@@ -966,69 +966,31 @@ export const SettingsModule: React.FC = () => {
                     celebrate();
                     addToast('Downloaded', 'Exported website source code (.zip)', 'success');
                   }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold shadow-md shadow-teal-500/25 cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold shadow-md shadow-teal-500/25 cursor-pointer shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Download source code</span>
+                  <span>Download as Zip</span>
                 </button>
               </div>
 
-              {/* Google Platform Hosting Targets */}
-              <div className="space-y-3">
-                <span className="block text-xs font-bold text-white uppercase tracking-wider">
-                  Target Google Deployment Platform:
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {[
-                    { id: 'Google Cloud Run', label: 'Google Cloud Run', desc: 'Serverless container deployment with auto-scale down to zero ($0 idle cost)' },
-                    { id: 'Firebase Hosting', label: 'Firebase App Hosting', desc: 'Fast global CDN hosting with automatic Git pull-request previews' },
-                    { id: 'Vercel', label: 'Google Cloud Storage + CDN', desc: 'High-speed edge static bucket hosting with zero latency' },
-                  ].map((target) => (
-                    <label
-                      key={target.id}
-                      className={`p-3.5 rounded-2xl border flex items-start gap-2.5 cursor-pointer transition-all ${
-                        websitesSettings.deploymentTarget === target.id
-                          ? 'bg-teal-500/15 border-teal-400 text-white ring-1 ring-teal-400/40 shadow-sm'
-                          : 'bg-white/[0.03] border-white/10 text-slate-300'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="deploymentTarget"
-                        value={target.id}
-                        checked={websitesSettings.deploymentTarget === target.id}
-                        onChange={() => setWebsitesSettings({ ...websitesSettings, deploymentTarget: target.id as any })}
-                        className="mt-0.5 text-teal-500 focus:ring-teal-400"
-                      />
-                      <div>
-                        <div className="text-xs font-bold text-white">{target.label}</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">{target.desc}</div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Step-by-Step Google Cloud Run Deployment Guide */}
-              <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3 text-xs">
-                <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                  <span className="font-bold text-white flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />
-                    <span>How to Deploy This Website on Google Cloud Run (Step-by-Step):</span>
-                  </span>
-                  <span className="text-[10px] text-teal-300 font-mono">1-Command Deployment</span>
-                </div>
-
-                <div className="space-y-2 text-slate-300 text-[11px] leading-relaxed">
-                  <div className="p-3 rounded-xl bg-black/50 border border-white/10 font-mono text-[11px] text-teal-300">
-                    # 1. Build your website package<br />
-                    npm run build<br /><br />
-                    # 2. Deploy to Google Cloud Run<br />
-                    gcloud run deploy my-website --source . --region us-central1 --allow-unauthenticated
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs pt-2">
+                <div className="space-y-1.5">
+                  <div className="font-extrabold text-white flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <span>Free Agent Domains (reach.web & reach.free)</span>
                   </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Every published website receives automatic <strong>https://</strong> encryption and can be published or unpublished anytime inside the Website Directory.
+                  </p>
+                </div>
 
-                  <p>
-                    <strong>Custom Domain Setup:</strong> In Google Cloud Console $\rightarrow$ Cloud Run $\rightarrow$ Manage Custom Domains $\rightarrow$ Map your domain (e.g. <code>yourbrand.com</code>). Google provisions a free managed SSL certificate automatically.
+                <div className="space-y-1.5">
+                  <div className="font-extrabold text-white flex items-center gap-2">
+                    <Link className="w-4 h-4 text-cyan-400" />
+                    <span>Custom Domain Mapping (DNS Keys &amp; CNAME)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Connect domains starting with <code>www.</code> using the built-in <strong>Add Domain</strong> checker and simplified DNS keys inside the Publish modal.
                   </p>
                 </div>
               </div>
@@ -1181,8 +1143,8 @@ export const SettingsModule: React.FC = () => {
                 </div>
               </div>
 
-              {/* Anti-AI Writing Directive Quality Assurance */}
-              <div className="p-5 rounded-2xl bg-amber-950/20 border border-amber-500/30 space-y-3">
+              {/* Anti-AI Writing Directive Quality Assurance (Unboxed) */}
+              <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Feather className="w-4 h-4 text-amber-400" />
@@ -1203,21 +1165,21 @@ export const SettingsModule: React.FC = () => {
                 <p className="text-xs text-slate-300 leading-relaxed">
                   The Book Engine enforces strict human prose patterns: varied sentence cadence, deep sensory immersion, subtext in character dialogue, and total elimination of AI buzzwords (e.g. "delve", "testament", "tapestry", "unwavering").
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px] font-semibold text-amber-300">
-                  <div className="bg-black/30 p-2 rounded-lg border border-amber-500/20">✓ Varied Cadence</div>
-                  <div className="bg-black/30 p-2 rounded-lg border border-amber-500/20">✓ Sensory Grounding</div>
-                  <div className="bg-black/30 p-2 rounded-lg border border-amber-500/20">✓ Dialogue Subtext</div>
-                  <div className="bg-black/30 p-2 rounded-lg border border-amber-500/20">✓ Zero AI Clichés</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-[11px] font-semibold text-amber-300">
+                  <div>✓ Varied Cadence</div>
+                  <div>✓ Sensory Grounding</div>
+                  <div>✓ Dialogue Subtext</div>
+                  <div>✓ Zero AI Clichés</div>
                 </div>
               </div>
 
-              {/* Supported Export Formats */}
-              <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
+              {/* Supported Export Formats (Unboxed) */}
+              <div className="space-y-3 pt-2">
                 <span className="text-xs font-bold text-white uppercase tracking-wider block">
                   Manuscript Export Standard
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="space-y-1">
                     <div className="font-bold text-white flex items-center gap-2">
                       <FileText className="w-4 h-4 text-blue-400" />
                       <span>Microsoft Word (.docx)</span>
@@ -1226,7 +1188,7 @@ export const SettingsModule: React.FC = () => {
                       Full editorial layout with title page, table of contents, and pagination ready for publishers.
                     </div>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1">
+                  <div className="space-y-1">
                     <div className="font-bold text-white flex items-center gap-2">
                       <BookOpen className="w-4 h-4 text-rose-400" />
                       <span>Printable Document (.pdf)</span>

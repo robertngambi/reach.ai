@@ -237,13 +237,10 @@ export const MyActivitiesFullPage: React.FC<MyActivitiesFullPageProps> = ({ onBa
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">My Activities</h1>
-                  <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[10px] font-bold uppercase tracking-wider">
-                    History Location
-                  </span>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Archive & Activities</h1>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-400">
-                  Central history hub organized by AI generator directive locations. Inspect, re-open, or export all your generated projects.
+                  Inspect, search, and reopen all your generated projects across each AI directive.
                 </p>
               </div>
             </div>
@@ -270,30 +267,6 @@ export const MyActivitiesFullPage: React.FC<MyActivitiesFullPageProps> = ({ onBa
             >
               <X className="w-5 h-5" />
             </button>
-          </div>
-        </div>
-
-        {/* Global Summary Statistics Banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-white/5">
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/5">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Activities</span>
-            <span className="text-xl font-extrabold text-white mt-0.5 block">{activityProjects.length} Projects</span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/5">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Active Locations</span>
-            <span className="text-xl font-extrabold text-indigo-300 mt-0.5 block">9 AI Directives</span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/5">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Completed Outputs</span>
-            <span className="text-xl font-extrabold text-emerald-400 mt-0.5 block">
-              {activityProjects.filter((p) => p.status === 'Completed' || p.status === 'Published').length} Ready
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/5">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Currently Viewing</span>
-            <span className="text-xl font-extrabold text-cyan-300 mt-0.5 block truncate">
-              {selectedLocation === 'all' ? 'All' : directiveLocations.find((l) => l.id === selectedLocation)?.label}
-            </span>
           </div>
         </div>
       </div>

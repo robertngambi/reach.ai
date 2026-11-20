@@ -40,6 +40,7 @@ import {
   BookMarked,
   Feather,
   MessageSquareCode,
+  ChevronDown,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -84,6 +85,14 @@ export const UnifiedStudio: React.FC = () => {
     addActivityProject,
     setActiveTab,
     setActiveSettingsSection,
+    bookProject,
+    setBookProject,
+    brochureData: brochure,
+    setBrochureData: setBrochure,
+    generatedImages,
+    setGeneratedImages,
+    addGeneratedImage,
+    saveWebsiteToArchive,
   } = useApp();
 
   // -------------------------------------------------------------
@@ -121,35 +130,12 @@ export const UnifiedStudio: React.FC = () => {
 
   // 'Create books' options & workflow state
   const [bookGenre, setBookGenre] = useState<BookGenre>('fiction');
-  const [bookProject, setBookProject] = useState<BookProject>({
-    id: 'book-proj-1',
-    genre: 'fiction',
-    mainFocus: 'A gripping exploration of resilience, secret alliances, and breakthroughs in an evolving world.',
-    suggestedTitles: [
-      { title: 'The Silent Horizon', subtitle: 'Where Truth and Illusion Collide' },
-      { title: 'Beyond the Glass Veil', subtitle: 'A Chronicle of Memory, Shadow, and Redemption' },
-      { title: 'Echoes in the Northern Fog', subtitle: 'An Unsparing Novel of Family and Betrayal' },
-      { title: 'The Cartographer’s Dilemma', subtitle: 'Mapping What Cannot Be Spoken' },
-    ],
-    selectedTitle: 'The Silent Horizon',
-    selectedSubtitle: 'Where Truth and Illusion Collide',
-    briefContent: 'An ensemble literary narrative exploring the hidden friction between institutional secrecy and individual conscience. Driven by deeply human characters facing impossible choices, the book balances psychological realism with relentless tension across shifting borders.',
-    step: 'ideation',
-    totalChapters: 5,
-    chapters: [
-      { id: 1, chapterNumber: 1, title: 'Chapter 1: The Inciting Spark', outline: 'A sudden breach in harbor routine forces Jonas to confront an anomaly everyone else dismisses.', isGenerated: false, status: 'pending' },
-      { id: 2, chapterNumber: 2, title: 'Chapter 2: Cold Calculations', outline: 'Under surface calm, unstated stakes emerge; early alliances fray as conflicting agendas come into focus.', isGenerated: false, status: 'pending' },
-      { id: 3, chapterNumber: 3, title: 'Chapter 3: The Narrow Crossing', outline: 'A decisive threshold is crossed into unfamiliar territory where former rules no longer govern.', isGenerated: false, status: 'pending' },
-      { id: 4, chapterNumber: 4, title: 'Chapter 4: Whispers from the Perimeter', outline: 'Critical evidence surfaces through an unlikely witness, upending initial assumptions.', isGenerated: false, status: 'pending' },
-      { id: 5, chapterNumber: 5, title: 'Chapter 5: First Light on Broken Glass', outline: 'The final reckoning culminates, leaving an indelible imprint on all survivors.', isGenerated: false, status: 'pending' },
-    ],
-    isComplete: false,
-    createdAt: 'Just now',
-    alignment: 'justify',
-    enableImageGeneration: true,
-    imagesPerChapter: 2,
-    imageType: 'cinematic photorealism',
-  });
+
+  // 'Create websites' Prompts Mode vs Credentials Mode state
+  const [websiteCreationMode, setWebsiteCreationMode] = useState<'prompts' | 'credentials'>('prompts');
+  const [websiteCredName, setWebsiteCredName] = useState('');
+  const [websiteCredType, setWebsiteCredType] = useState('Business (E-commerce)');
+  const [websiteCredDetails, setWebsiteCredDetails] = useState('');
 
   // -------------------------------------------------------------
   // Generated Results State
@@ -159,41 +145,6 @@ export const UnifiedStudio: React.FC = () => {
   const [generatedEmailBody, setGeneratedEmailBody] = useState('');
   const [isSendingEmail, setIsSendingEmail] = useState(false);
 
-  // Image generated state
-  const [generatedImages, setGeneratedImages] = useState<{ id: string; url: string; title: string; badge?: string; style: string; aspectRatio: string }[]>([
-    {
-      id: 'img-1',
-      url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
-      title: 'Minimal Modern Vector Logo Emblem',
-      badge: 'Logo Design',
-      style: 'Logo creation',
-      aspectRatio: '1:1',
-    },
-    {
-      id: 'img-2',
-      url: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=1200&q=80',
-      title: 'Growth Intelligence Dashboard Mockup',
-      badge: 'Product Visual',
-      style: '3D Render',
-      aspectRatio: '1:1',
-    },
-    {
-      id: 'img-3',
-      url: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=1200&q=80',
-      title: 'Collaborative Brand Storytelling Header',
-      badge: 'Brand Story',
-      style: 'Realistic',
-      aspectRatio: '1:1',
-    },
-    {
-      id: 'img-4',
-      url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80',
-      title: 'Data-Driven Conversion Spike Line Graph',
-      badge: 'Conversion Shot',
-      style: 'Minimalist',
-      aspectRatio: '1:1',
-    },
-  ]);
   const [previewZoomImage, setPreviewZoomImage] = useState<any>(null);
 
   // Post generated state
@@ -263,50 +214,6 @@ export const UnifiedStudio: React.FC = () => {
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [activeVideoScene, setActiveVideoScene] = useState(0);
 
-  // Brochure generated state
-  const [brochure, setBrochure] = useState<BrochureData>({
-    headline: 'Accelerate Your Customer Acquisition With Autonomous AI',
-    subheadline: 'The all-in-one growth agent that converts prospective buyers into long-term clients.',
-    aboutText: `${businessInfo.companyName} unites web enrichment, automated outbound prospecting, and generative marketing collateral into one command platform. Stop juggling disconnected tools and manual cold outreach — let our autonomous agent fill your sales pipeline 24/7.`,
-    keyFeatures: [
-      {
-        title: 'Smart URL Lead Discovery',
-        description: 'Simply paste your website link. Our AI analyzes your offerings and identifies high-conversion prospective buyers in under 30 seconds.',
-        icon: 'compass',
-      },
-      {
-        title: 'Hyper-Personalized Outreach',
-        description: 'Generate tailored cold emails with proven psychological hooks that bypass spam filters and spark real sales conversations.',
-        icon: 'mail',
-      },
-      {
-        title: 'Instant Multi-Channel Collateral',
-        description: 'Produce high-converting social media posts, print-ready flyers, promotional brochures, and video ads on demand.',
-        icon: 'palette',
-      },
-    ],
-    stats: [
-      { value: '10x', label: 'Faster Pipeline Creation' },
-      { value: '62%', label: 'Lower Cost Per Acquisition' },
-      { value: '98.2%', label: 'Verified Lead Accuracy' },
-    ],
-    specialOffer: {
-      title: 'Exclusive Growth Launch Pass',
-      description: 'Scan your site today and claim 100 free verified customer contacts and custom email campaign blueprints.',
-      badge: 'LIMITED TIME INVITATION',
-    },
-    testimonial: {
-      quote: '“Within 48 hours of using this agent, we booked 7 qualified sales calls with enterprise decision makers we never could have reached on our own.”',
-      author: 'Marcus Vance',
-      role: 'Chief Revenue Officer, HyperFlow Global',
-    },
-    contact: {
-      phone: businessInfo.contactInfo?.phone || '+1 (415) 890-3412',
-      email: businessInfo.contactInfo?.email || 'hello@agentreach.ai',
-      website: businessInfo.contactInfo?.website || 'https://agentreach.ai',
-      address: businessInfo.contactInfo?.address || 'San Francisco, CA & Global Remote',
-    },
-  });
   const [brochureZoom, setBrochureZoom] = useState(100);
   const [isReformattingEmail, setIsReformattingEmail] = useState(false);
 
@@ -348,6 +255,16 @@ export const UnifiedStudio: React.FC = () => {
     name: `${businessInfo.companyName} Web Platform`,
     tagline: 'High-Converting Web Platform Built for Modern Conversion',
     prompt: 'Responsive marketing and conversion website',
+    creationMode: 'prompts',
+    websiteType: 'Organisation/Company',
+    contactDetails: {
+      email: businessInfo.contactInfo?.email || 'hello@agentreach.ai',
+      phone: businessInfo.contactInfo?.phone || '+1 (415) 890-3412',
+      address: businessInfo.contactInfo?.address || '548 Market St, San Francisco, CA',
+    },
+    publishStatus: 'unpublished',
+    subdomain: 'agentreach',
+    domainSuffix: 'reach.web',
     previewMode: 'web',
     themeColor: '#8B5CF6',
     heroImage: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=80',
@@ -359,14 +276,13 @@ export const UnifiedStudio: React.FC = () => {
       { id: 'pic-3', url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80', label: 'Growth Metrics Chart' },
     ],
     sections: [
-      { id: 'sec-hero', name: 'Hero Header', headline: `Scale Your Pipeline with ${businessInfo.companyName}`, description: 'Autonomous customer discovery, outreach, and multi-channel creative generation in one platform.', ctaText: 'Start 14-Day Free Pilot' },
-      { id: 'sec-features', name: 'Core Capabilities', headline: 'Engineered for Rapid Growth', description: 'Automate prospect extraction, personalized cold messaging, and cinematic video creation.' },
-      { id: 'sec-gallery', name: 'Visual Showcase', headline: 'Modern Creative Suite', description: 'High definition responsive design built for speed and engagement.' },
-      { id: 'sec-pricing', name: 'Pricing Tiers', headline: 'Simple, Transparent Investment', description: 'Choose the growth plan tailored to your pipeline goals.', ctaText: 'Activate Access' },
-      { id: 'sec-contact', name: 'Direct Contact', headline: 'Speak with Our Growth Specialists', description: 'Get a custom audit of your customer discovery funnel today.' },
+      { id: 'sec-home', name: 'Home', headline: `Scale Your Pipeline with ${businessInfo.companyName}`, description: 'Autonomous customer discovery, outreach, and multi-channel creative generation in one platform.', ctaText: 'Get Started' },
+      { id: 'sec-about', name: 'About', headline: `About ${businessInfo.companyName}`, description: 'Driven by clarity, craft, and measurable client growth across every digital channel.' },
+      { id: 'sec-services', name: 'Services', headline: 'Our Core Services', description: 'Tailored strategy, high-conversion design, and automated growth infrastructure.' },
+      { id: 'sec-contacts', name: 'Contacts', headline: 'Contacts', description: 'Connect directly with our team by email, phone, or inquiry form below.', ctaText: 'Send Inquiry' },
     ],
     features: [
-      { id: 'wfeat-1', name: 'Responsive Desktop & Mobile Viewport', description: 'Fluid layout optimized for phones, tablets & monitors', enabled: true, icon: 'monitor', badge: 'UX' },
+      { id: 'wfeat-1', name: 'Responsive Desktop & Mobile Viewport', description: 'Fluid layout with mobile hamburger navigation menu', enabled: true, icon: 'monitor', badge: 'UX' },
       { id: 'wfeat-2', name: 'SEO & Structured Data Cards', description: 'JSON-LD schema markup with high CTR meta tags', enabled: true, icon: 'search', badge: 'SEO' },
       { id: 'wfeat-3', name: 'Contact & Lead Capture Form', description: 'Instant webhook notification & CRM integration', enabled: true, icon: 'mail', badge: 'Leads' },
       { id: 'wfeat-4', name: 'Picture Gallery & Brand Media', description: 'Direct image placement with optimized WebP compression', enabled: true, icon: 'image', badge: 'Media' },
@@ -629,14 +545,29 @@ export const UnifiedStudio: React.FC = () => {
         addToast('App Ready', 'Loaded mobile app project', 'info');
       }
     } else if (activeDirective === 'create-websites') {
-      const finalPrompt = promptInput.trim() || `Modern high-converting responsive website for ${businessInfo.companyName}`;
-      addToast('Building Responsive Website', 'Generating responsive layouts and placing imported pictures…', 'info');
+      const effectiveType = websiteCredType;
+      const effectiveName =
+        websiteCreationMode === 'credentials'
+          ? websiteCredName.trim() || businessInfo.companyName
+          : businessInfo.companyName;
+      const finalPrompt =
+        websiteCreationMode === 'credentials'
+          ? websiteCredDetails.trim() ||
+            `Complete ${effectiveType} website for ${effectiveName} featuring Home, About, Services, and Contacts sections.`
+          : promptInput.trim() ||
+            `Modern high-converting responsive website for ${businessInfo.companyName} featuring Home, About, Services, and Contacts sections.`;
+
+      addToast('Building Website', `Synthesizing ${effectiveName} (${effectiveType}) with Home, About, Services & Contacts…`, 'info');
 
       try {
         const res = await fetch('/api/generate-website', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            mode: websiteCreationMode,
+            websiteName: effectiveName,
+            websiteType: effectiveType,
+            briefDetails: websiteCreationMode === 'credentials' ? websiteCredDetails.trim() : undefined,
             prompt: finalPrompt,
             businessInfo,
             importedImages: websiteProject.importedImages,
@@ -644,24 +575,42 @@ export const UnifiedStudio: React.FC = () => {
         });
         const data = await res.json();
         if (data && data.name) {
-          setWebsiteProject({
+          const slugBase =
+            (data.subdomain || data.name || effectiveName || 'my-website')
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-|-$/g, '') || 'my-website';
+
+          const newSite: GeneratedWebsiteProject = {
             ...websiteProject,
+            id: `web-${Date.now()}`,
             name: data.name,
             tagline: data.tagline || websiteProject.tagline,
             prompt: finalPrompt,
+            creationMode: websiteCreationMode,
+            websiteType: data.websiteType || effectiveType,
+            briefDetails: websiteCreationMode === 'credentials' ? websiteCredDetails.trim() : undefined,
+            contactDetails: data.contactDetails || websiteProject.contactDetails,
+            publishStatus: 'unpublished',
+            subdomain: slugBase,
+            domainSuffix: websiteProject.domainSuffix || 'reach.web',
+            publishedUrl: undefined,
             heroImage: data.heroImage || websiteProject.heroImage,
             sections: data.sections || websiteProject.sections,
             features: data.features || websiteProject.features,
             files: data.files || websiteProject.files,
             createdAt: 'Just now',
-          });
+          };
+
+          setWebsiteProject(newSite);
+          saveWebsiteToArchive(newSite);
           celebrate();
           incrementStat('assetsGenerated', 1);
-          addToast('Website Ready', `Rendered ${data.name} with responsive views!`, 'success');
+          addToast('Website Created', `Generated "${newSite.name}" and saved to Website Directory Archive!`, 'success');
           addHistoryItem({
             type: 'website',
-            title: `Created Website: ${data.name}`,
-            description: `Responsive web platform with ${websiteProject.importedImages.length} brand pictures integrated.`,
+            title: `Created Website: ${newSite.name}`,
+            description: `${newSite.websiteType || 'Website'} (${websiteCreationMode === 'credentials' ? 'Credentials Mode' : 'Prompts Mode'}) with Home, About, Services & Contacts.`,
           });
         }
       } catch (err) {
@@ -1034,13 +983,6 @@ export const UnifiedStudio: React.FC = () => {
       gradient: 'from-amber-600 via-orange-600 to-rose-600',
       description: 'Anti-AI full books, chapter layout & export',
     },
-    {
-      id: 'lets-chat',
-      label: 'Chat',
-      icon: MessageSquareCode,
-      gradient: 'from-fuchsia-600 via-indigo-600 to-cyan-500',
-      description: 'Conversational agent for coding, solutions, daily tasks & cross-project intelligence',
-    },
   ];
 
   return (
@@ -1172,6 +1114,38 @@ export const UnifiedStudio: React.FC = () => {
             )}
           </div>
 
+          {/* Website Directory Top Mode Toggle Box: Prompts Mode & Credentials Mode */}
+          {activeDirective === 'create-websites' && (
+            <div className="flex justify-center pt-1">
+              <div className="inline-flex items-center p-1.5 rounded-2xl bg-black/50 border border-white/15 shadow-lg gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setWebsiteCreationMode('prompts')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                    websiteCreationMode === 'prompts'
+                      ? 'bg-gradient-to-r from-teal-400 via-cyan-500 to-indigo-500 text-slate-950 shadow-md shadow-teal-500/25'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Prompts Mode</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWebsiteCreationMode('credentials')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                    websiteCreationMode === 'credentials'
+                      ? 'bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500 text-slate-950 shadow-md shadow-emerald-500/25'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Credentials Mode</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Conditional Input Box */}
           {activeDirective === 'create-leads' ? (
             /* Turns into a website URL / link input box */
@@ -1210,8 +1184,83 @@ export const UnifiedStudio: React.FC = () => {
                 </button>
               </div>
             </div>
+          ) : activeDirective === 'create-websites' && websiteCreationMode === 'credentials' ? (
+            /* Credentials Mode: Structured Input Stages */
+            <div className="space-y-4 p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-teal-500/25 shadow-inner animate-in fade-in duration-200">
+              {/* Stage 1: Website Name */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-extrabold text-teal-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <span>1. Website Name</span>
+                </label>
+                <input
+                  type="text"
+                  value={websiteCredName}
+                  onChange={(e) => setWebsiteCredName(e.target.value)}
+                  placeholder="Type your website name (e.g. Horizon Peak Advisory, Nova Academy, Aura Studio)"
+                  className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-500/25"
+                />
+              </div>
+
+              {/* Stage 2: Website Type Dropdown Option List */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-extrabold text-teal-300 uppercase tracking-wider block">
+                  2. Website Type
+                </label>
+                <div className="relative">
+                  <select
+                    value={websiteCredType}
+                    onChange={(e) => setWebsiteCredType(e.target.value)}
+                    className="w-full px-4 py-3 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-sm font-semibold focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-500/25 appearance-none cursor-pointer"
+                  >
+                    <option value="Personal" className="bg-[#0F0F1E] text-white">
+                      Personal
+                    </option>
+                    <option value="Business (E-commerce)" className="bg-[#0F0F1E] text-white">
+                      Business (E-commerce)
+                    </option>
+                    <option value="Online Courses" className="bg-[#0F0F1E] text-white">
+                      Online Courses
+                    </option>
+                    <option value="Organisation/Company" className="bg-[#0F0F1E] text-white">
+                      Organisation/Company
+                    </option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-teal-300 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                </div>
+              </div>
+
+              {/* Stage 3: Give some brief details about your website */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-extrabold text-teal-300 uppercase tracking-wider block">
+                  3. Give some brief details about your website
+                </label>
+                <textarea
+                  rows={3}
+                  value={websiteCredDetails}
+                  onChange={(e) => setWebsiteCredDetails(e.target.value)}
+                  placeholder="Describe how your website should look, what services or products it offers, audience, colors, and any special sections..."
+                  className="w-full p-3.5 rounded-xl bg-black/50 border border-white/15 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-500/25 resize-y"
+                />
+              </div>
+
+              {/* Stage 4: Colorful Create Website CTA Button */}
+              <div className="pt-1 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-sm shadow-lg shadow-teal-500/30 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {isLoading ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                  <span>{isLoading ? 'Creating Website...' : 'Create Website'}</span>
+                </button>
+              </div>
+            </div>
           ) : (
-            /* Clean Prompt Message Writing Box */
+            /* Clean Prompt Message Writing Box (including Websites Prompts Mode) */
             <div className="relative">
               <textarea
                 value={promptInput}
@@ -1229,7 +1278,7 @@ export const UnifiedStudio: React.FC = () => {
                     : activeDirective === 'create-apps'
                     ? `Describe app concept, core features, and user roles...`
                     : activeDirective === 'create-websites'
-                    ? `Describe website topic, page sections, and style...`
+                    ? `Write or paste your prompt about the website to create (automatically includes Home, About, Services & Contacts)...`
                     : activeDirective === 'lets-chat'
                     ? `Ask Let's Chat anything, request code, cross-directive synergy (e.g. create app from brochure), or daily task solutions...`
                     : `Enter core premise, plot summary, or book focus...`
@@ -1258,7 +1307,7 @@ export const UnifiedStudio: React.FC = () => {
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  <span>Generate</span>
+                  <span>{activeDirective === 'create-websites' ? 'Create Website' : 'Generate'}</span>
                 </button>
               </div>
             </div>
@@ -1750,7 +1799,7 @@ export const UnifiedStudio: React.FC = () => {
             </div>
           )}
 
-          {/* 7. If 'Create websites': Picture placement bar & quick sample pictures */}
+          {/* 7. If 'Create websites': Picture placement bar & HTTPS hosting indicator */}
           {activeDirective === 'create-websites' && (
             <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
@@ -1771,17 +1820,10 @@ export const UnifiedStudio: React.FC = () => {
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSettingsSection('create-websites');
-                  setActiveTab('settings');
-                }}
-                className="text-[11px] text-teal-300 hover:text-white font-semibold flex items-center gap-1 cursor-pointer"
-              >
-                <Sliders className="w-3 h-3" />
-                <span>Google Cloud Run Hosting Setup →</span>
-              </button>
+              <span className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Home • About • Services • Contacts • Free reach.web / reach.free Hosting</span>
+              </span>
             </div>
           )}
 
@@ -2439,6 +2481,14 @@ export const UnifiedStudio: React.FC = () => {
         <WebsiteStudioPreview
           websiteProject={websiteProject}
           isLoading={isLoading}
+          onUpdateWebsite={(updated) => {
+            setWebsiteProject(updated);
+            saveWebsiteToArchive(updated);
+          }}
+          onLoadArchivedWebsite={(site) => {
+            setWebsiteProject(site);
+            addToast('Website Loaded', `Opened "${site.name}" in Web Studio`, 'info');
+          }}
           onReformat={handleReformatWebsite}
           onAddImage={handleAddWebsiteImage}
           onRemoveImage={handleRemoveWebsiteImage}

@@ -152,6 +152,7 @@ export interface BrochureData {
     website: string;
     address: string;
   };
+  brandColor?: string;
 }
 
 export interface VideoAutomationSettings {
@@ -267,11 +268,31 @@ export interface GeneratedAppProject {
   createdAt: string;
 }
 
+export interface WebsiteDnsRecord {
+  id: string;
+  simplifiedKey?: string;
+  label: string;
+  type: 'TXT' | 'CNAME';
+  host: string;
+  value: string;
+}
+
+export interface WebsiteHiddenModal {
+  id: string;
+  name: string;
+  title: string;
+  body: string;
+  ctaText: string;
+}
+
 export interface GeneratedWebsiteProject {
   id: string;
   name: string;
   tagline: string;
   prompt: string;
+  creationMode?: 'prompts' | 'credentials';
+  websiteType?: string;
+  briefDetails?: string;
   previewMode: 'mobile' | 'web';
   heroImage: string;
   importedImages: { id: string; url: string; label: string }[];
@@ -285,6 +306,22 @@ export interface GeneratedWebsiteProject {
     description: string;
     ctaText?: string;
   }[];
+  headerCtaText?: string;
+  servicesList?: string[];
+  hiddenModals?: WebsiteHiddenModal[];
+  footerText?: string;
+  contactDetails?: {
+    email: string;
+    phone: string;
+    address: string;
+  };
+  publishStatus?: 'published' | 'unpublished';
+  subdomain?: string;
+  domainSuffix?: 'reach.web' | 'reach.free';
+  publishedUrl?: string;
+  customDomain?: string;
+  customDomainStatus?: 'idle' | 'checking' | 'unavailable' | 'pending-dns' | 'valid';
+  dnsRecords?: WebsiteDnsRecord[];
   sourceCodeZipName: string;
   createdAt: string;
 }
@@ -391,6 +428,16 @@ export interface ToastMessage {
   type: 'success' | 'error' | 'info' | 'warning';
 }
 
+export interface ChatActionArtifact {
+  type: 'book_cover' | 'brochure' | 'image' | 'code' | 'lead_campaign' | 'directive_jump';
+  title: string;
+  description: string;
+  directiveTarget?: GeneratorDirective;
+  imageUrl?: string;
+  badge?: string;
+  details?: Record<string, any>;
+}
+
 export interface ChatMessage {
   id: string;
   sender: 'user' | 'agent';
@@ -399,4 +446,26 @@ export interface ChatMessage {
   intent?: string;
   suggestedActions?: string[];
   attachmentName?: string;
+  actionArtifact?: ChatActionArtifact;
+}
+
+export type SubscriptionPlan = 'free-trial' | 'starter-growth' | 'scale-pro' | 'enterprise';
+
+export interface ClientUser {
+  id: string;
+  email: string;
+  fullName: string;
+  companyName: string;
+  avatarUrl?: string;
+  authProvider?: 'google' | 'apple' | 'email';
+  isTwoFactorEnabled: boolean;
+  twoFactorMethod: 'email-otp' | 'authenticator-app';
+  createdAt: string; // ISO date string
+  lastLoginAt?: string; // ISO date string
+  deviceId?: string;
+  trialStartedAt: string; // ISO date string
+  trialDurationHours: number; // 48
+  subscriptionPlan: SubscriptionPlan;
+  subscriptionStatus: 'active-trial' | 'trial-expired' | 'subscribed' | 'pending-payment';
+  subscriptionRenewAt?: string;
 }

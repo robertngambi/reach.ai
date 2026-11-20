@@ -84,7 +84,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
     { id: 'create-apps', label: 'Apps', icon: Smartphone, color: 'text-blue-400' },
     { id: 'create-websites', label: 'Websites', icon: Globe, color: 'text-teal-400' },
     { id: 'create-books', label: 'Books', icon: BookMarked, color: 'text-amber-400' },
-    { id: 'lets-chat', label: 'Chat', icon: MessageSquareCode, color: 'text-fuchsia-400' },
   ];
 
   return (

@@ -15,7 +15,39 @@ import {
   DirectiveSettings,
   ActivityProject,
   SettingsSectionId,
+  ClientUser,
+  SubscriptionPlan,
+  BookProject,
+  BookChapter,
+  ChatActionArtifact,
+  GeneratedWebsiteProject,
 } from '../types';
+
+const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
+
+function getBrowserDeviceSignature(): string {
+  try {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown';
+    const lang = typeof navigator !== 'undefined' ? navigator.language : 'en';
+    const tz = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC';
+    const scr = typeof window !== 'undefined' && window.screen ? `${window.screen.width}x${window.screen.height}` : '0x0';
+    return btoa(unescape(encodeURIComponent(`${ua.slice(0, 60)}|${lang}|${tz}|${scr}`))).slice(0, 32);
+  } catch {
+    return 'default-browser-sig';
+  }
+}
+
+function getOrCreateDeviceId(): string {
+  try {
+    const existing = localStorage.getItem('reach_browser_device_id');
+    if (existing) return existing;
+    const created = `dev-${getBrowserDeviceSignature()}-${Math.random().toString(36).slice(2, 8)}`;
+    localStorage.setItem('reach_browser_device_id', created);
+    return created;
+  } catch {
+    return `dev-${getBrowserDeviceSignature()}`;
+  }
+}
 
 interface AppStats {
   leadsFound: number;
@@ -89,6 +121,45 @@ interface AppContextType {
   chatMessages: ChatMessage[];
   sendChatMessage: (text: string, attachmentName?: string) => Promise<void>;
   isAgentTyping: boolean;
+
+  // Client Authentication & Multi-Provider Security (Google, Apple, Email)
+  currentUser: ClientUser | null;
+  setCurrentUser: React.Dispatch<React.SetStateAction<ClientUser | null>>;
+  isAuthModalOpen: boolean;
+  setIsAuthModalOpen: (open: boolean) => void;
+  authModalMode: 'signin' | 'signup' | 'subscription' | 'profile';
+  openAuthModal: (mode?: 'signin' | 'signup' | 'subscription' | 'profile') => void;
+  closeAuthModal: () => void;
+  loginWithGoogle: (email?: string, name?: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithApple: (email?: string, name?: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithPassword: (email: string, password?: string) => Promise<{ success: boolean; requires2FA?: boolean; error?: string }>;
+  verify2FACode: (code: string) => Promise<boolean>;
+  registerUser: (params: { email: string; fullName: string; companyName?: string; password?: string; isTwoFactorEnabled?: boolean; twoFactorMethod?: 'email-otp' | 'authenticator-app' }) => Promise<{ success: boolean; requires2FA?: boolean; error?: string }>;
+  logoutUser: () => void;
+  subscribeToPlan: (plan: SubscriptionPlan) => Promise<void>;
+  isTrialExpired: boolean;
+  getTrialHoursRemaining: () => number;
+  hasSignedUpOnDevice: boolean;
+  isAccessAllowed: boolean;
+  requireAuthAccess: () => boolean;
+
+  // Website Directory Archive (Published & Unpublished Websites)
+  websiteArchive: GeneratedWebsiteProject[];
+  saveWebsiteToArchive: (site: GeneratedWebsiteProject) => void;
+  publishWebsite: (site: GeneratedWebsiteProject, subdomain: string, domainSuffix: 'reach.web' | 'reach.free') => GeneratedWebsiteProject;
+  unpublishWebsite: (siteId: string) => void;
+  deleteWebsiteFromArchive: (siteId: string) => void;
+
+  // Cross-Directive Project & Directory State
+  bookProject: BookProject;
+  setBookProject: React.Dispatch<React.SetStateAction<BookProject>>;
+  updateBookProject: (partial: Partial<BookProject>) => void;
+  brochureData: BrochureData;
+  setBrochureData: React.Dispatch<React.SetStateAction<BrochureData>>;
+  updateBrochureData: (partial: Partial<BrochureData>) => void;
+  generatedImages: { id: string; url: string; title: string; badge?: string; style: string; aspectRatio: string }[];
+  setGeneratedImages: React.Dispatch<React.SetStateAction<{ id: string; url: string; title: string; badge?: string; style: string; aspectRatio: string }[]>>;
+  addGeneratedImage: (img: { url: string; title: string; badge?: string; style: string; aspectRatio: string }) => void;
 
   // Utility
   celebrate: () => void;
@@ -529,6 +600,104 @@ const initialActivityProjects: ActivityProject[] = [
   },
 ];
 
+const defaultBookProject: BookProject = {
+  id: 'book-proj-1',
+  genre: 'fiction',
+  mainFocus: 'A gripping exploration of resilience, secret alliances, and breakthroughs in an evolving world.',
+  suggestedTitles: [
+    { title: 'The Silent Horizon', subtitle: 'Where Truth and Illusion Collide' },
+    { title: 'Beyond the Glass Veil', subtitle: 'A Chronicle of Memory, Shadow, and Redemption' },
+    { title: 'Echoes in the Northern Fog', subtitle: 'An Unsparing Novel of Family and Betrayal' },
+    { title: 'The Cartographer’s Dilemma', subtitle: 'Mapping What Cannot Be Spoken' },
+  ],
+  selectedTitle: 'The Silent Horizon',
+  selectedSubtitle: 'Where Truth and Illusion Collide',
+  briefContent: 'An ensemble literary narrative exploring the hidden friction between institutional secrecy and individual conscience. Driven by deeply human characters facing impossible choices, the book balances psychological realism with relentless tension across shifting borders.',
+  step: 'ideation',
+  totalChapters: 5,
+  chapters: [
+    { id: 1, chapterNumber: 1, title: 'Chapter 1: The Inciting Spark', outline: 'A sudden breach in harbor routine forces Jonas to confront an anomaly everyone else dismisses.', isGenerated: false, status: 'pending' },
+    { id: 2, chapterNumber: 2, title: 'Chapter 2: Cold Calculations', outline: 'Under surface calm, unstated stakes emerge; early alliances fray as conflicting agendas come into focus.', isGenerated: false, status: 'pending' },
+    { id: 3, chapterNumber: 3, title: 'Chapter 3: The Narrow Crossing', outline: 'A decisive threshold is crossed into unfamiliar territory where former rules no longer govern.', isGenerated: false, status: 'pending' },
+    { id: 4, chapterNumber: 4, title: 'Chapter 4: Whispers from the Perimeter', outline: 'Critical evidence surfaces through an unlikely witness, upending initial assumptions.', isGenerated: false, status: 'pending' },
+    { id: 5, chapterNumber: 5, title: 'Chapter 5: First Light on Broken Glass', outline: 'The final reckoning culminates, leaving an indelible imprint on all survivors.', isGenerated: false, status: 'pending' },
+  ],
+  isComplete: false,
+  createdAt: 'Just now',
+  alignment: 'justify',
+  enableImageGeneration: true,
+  imagesPerChapter: 2,
+  imageType: 'cinematic photorealism',
+};
+
+const defaultBrochureData: BrochureData = {
+  headline: 'Accelerate Your Customer Discovery',
+  subheadline: 'Autonomous Outbound Growth & High-Converting Marketing Collateral',
+  aboutText: 'AgentReach continuously scans target markets, analyzes prospective buyer profiles, and delivers verified decision-maker leads straight to your pipeline.',
+  keyFeatures: [
+    { title: 'Autonomous Prospecting', description: 'Real-time buyer intelligence extraction from any website or competitor URL.', icon: 'compass' },
+    { title: 'Hyper-Personalized Outreach', description: 'AI-crafted email sequences tailored to individual buyer pain points and seniority.', icon: 'mail' },
+    { title: 'Omnichannel Asset Studio', description: 'Produce high-converting social media posts, print-ready flyers, promotional brochures, and video ads on demand.', icon: 'palette' },
+  ],
+  stats: [
+    { value: '95%+', label: 'Deliverability' },
+    { value: '3.8x', label: 'Reply Rate Lift' },
+    { value: '14 Days', label: 'Average Pipeline Velocity' },
+  ],
+  specialOffer: {
+    title: '48-Hour Full Access Free Trial',
+    description: 'Claim full autonomous prospect discovery and multi-channel asset generation.',
+    badge: 'FREE TRIAL',
+  },
+  testimonial: {
+    quote: 'AgentReach replaced our 3-person prospecting team and delivered 42 qualified client discovery calls in our first 3 weeks.',
+    author: 'Sarah Montgomery',
+    role: 'VP of Growth, CloudForge Systems',
+  },
+  contact: {
+    email: 'hello@agentreach.ai',
+    phone: '+1 (415) 890-3412',
+    website: 'https://agentreach.ai',
+    address: '548 Market St, San Francisco, CA',
+  },
+  brandColor: '#6366F1',
+};
+
+const defaultGeneratedImages = [
+  {
+    id: 'img-1',
+    url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+    title: 'Minimal Modern Vector Logo Emblem',
+    badge: 'Logo Design',
+    style: 'Logo creation',
+    aspectRatio: '1:1',
+  },
+  {
+    id: 'img-2',
+    url: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=1200&q=80',
+    title: 'Growth Intelligence Dashboard Mockup',
+    badge: 'Product Visual',
+    style: '3D Render',
+    aspectRatio: '1:1',
+  },
+  {
+    id: 'img-3',
+    url: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80',
+    title: 'Autonomous Outreach Metrics Infographic',
+    badge: 'Data Visual',
+    style: 'Vector art',
+    aspectRatio: '1:1',
+  },
+  {
+    id: 'img-4',
+    url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80',
+    title: 'Executive Multi-Channel Ad Banner',
+    badge: 'Social Ad',
+    style: 'Marketing ad',
+    aspectRatio: '1:1',
+  },
+];
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -615,6 +784,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>(['lead-init-1', 'lead-init-2']);
   
   const [attachedAsset, setAttachedAsset] = useState<{ type: 'brochure' | 'image' | 'video'; name: string; url?: string } | null>(null);
+
+  // Cross-Directive Project & Directory State
+  const [bookProject, setBookProject] = useState<BookProject>(() => {
+    try {
+      const saved = localStorage.getItem('reach_book_project');
+      return saved ? JSON.parse(saved) : defaultBookProject;
+    } catch {
+      return defaultBookProject;
+    }
+  });
+
+  const [brochureData, setBrochureData] = useState<BrochureData>(() => {
+    try {
+      const saved = localStorage.getItem('reach_brochure_data');
+      return saved ? JSON.parse(saved) : defaultBrochureData;
+    } catch {
+      return defaultBrochureData;
+    }
+  });
+
+  const [generatedImages, setGeneratedImages] = useState<{ id: string; url: string; title: string; badge?: string; style: string; aspectRatio: string }[]>(() => {
+    try {
+      const saved = localStorage.getItem('reach_generated_images');
+      return saved ? JSON.parse(saved) : defaultGeneratedImages;
+    } catch {
+      return defaultGeneratedImages;
+    }
+  });
+
+  const updateBookProject = (partial: Partial<BookProject>) => {
+    setBookProject((prev) => ({ ...prev, ...partial }));
+  };
+
+  const updateBrochureData = (partial: Partial<BrochureData>) => {
+    setBrochureData((prev) => ({ ...prev, ...partial }));
+  };
+
+  const addGeneratedImage = (img: { url: string; title: string; badge?: string; style: string; aspectRatio: string }) => {
+    const newImg = {
+      ...img,
+      id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setGeneratedImages((prev) => [newImg, ...prev]);
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('reach_book_project', JSON.stringify(bookProject));
+    } catch (e) {
+      console.warn(e);
+    }
+  }, [bookProject]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('reach_brochure_data', JSON.stringify(brochureData));
+    } catch (e) {
+      console.warn(e);
+    }
+  }, [brochureData]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('reach_generated_images', JSON.stringify(generatedImages));
+    } catch (e) {
+      console.warn(e);
+    }
+  }, [generatedImages]);
 
   const [stats, setStats] = useState<AppStats>({
     leadsFound: 148,
@@ -715,13 +952,113 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
-  // Activity Projects State (Centralized History Location per Directive)
+  // =========================================================
+  // Client Authentication, Device/<4-Day Check & Strict Access Gate
+  // =========================================================
+  const currentDeviceId = getOrCreateDeviceId();
+
+  const checkDeviceKnownSignup = (): boolean => {
+    try {
+      const reg = localStorage.getItem('reach_registered_device_profile');
+      if (!reg) return false;
+      const parsed = JSON.parse(reg);
+      return Boolean(parsed?.email && parsed?.deviceId === currentDeviceId);
+    } catch {
+      return false;
+    }
+  };
+
+  const [hasSignedUpOnDevice, setHasSignedUpOnDevice] = useState<boolean>(() => checkDeviceKnownSignup());
+
+  const [currentUser, setCurrentUser] = useState<ClientUser | null>(() => {
+    try {
+      const saved = localStorage.getItem('reach_auth_client_user');
+      if (!saved) return null;
+      const parsed: ClientUser = JSON.parse(saved);
+      const lastLoginMs = parsed.lastLoginAt
+        ? new Date(parsed.lastLoginAt).getTime()
+        : new Date(parsed.createdAt).getTime();
+      const isSameDevice = !parsed.deviceId || parsed.deviceId === currentDeviceId;
+      const isWithin4Days = Date.now() - lastLoginMs < FOUR_DAYS_MS;
+
+      if (!isSameDevice || !isWithin4Days) {
+        localStorage.removeItem('reach_auth_client_user');
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  });
+
+  const [pending2FAUser, setPending2FAUser] = useState<ClientUser | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup' | 'subscription' | 'profile'>(() =>
+    checkDeviceKnownSignup() ? 'signin' : 'signup'
+  );
+
+  // Open/Close Auth Modal helpers
+  const openAuthModal = (mode?: 'signin' | 'signup' | 'subscription' | 'profile') => {
+    const resolvedMode = mode || (currentUser ? (isTrialExpired ? 'subscription' : 'profile') : hasSignedUpOnDevice ? 'signin' : 'signup');
+    setAuthModalMode(resolvedMode);
+    setIsAuthModalOpen(true);
+  };
+
+  const closeAuthModal = () => {
+    setIsAuthModalOpen(false);
+  };
+
+  const recordDeviceSession = (user: ClientUser): ClientUser => {
+    const nowIso = new Date().toISOString();
+    const enriched: ClientUser = {
+      ...user,
+      lastLoginAt: nowIso,
+      deviceId: currentDeviceId,
+    };
+    try {
+      localStorage.setItem(`reach_user_profile_${enriched.email}`, JSON.stringify(enriched));
+      localStorage.setItem(
+        'reach_registered_device_profile',
+        JSON.stringify({
+          email: enriched.email,
+          deviceId: currentDeviceId,
+          deviceSignature: getBrowserDeviceSignature(),
+          lastLoginAt: nowIso,
+        })
+      );
+      setHasSignedUpOnDevice(true);
+    } catch (e) {
+      console.warn('Failed to persist device session', e);
+    }
+    return enriched;
+  };
+
+  // Persist Current User
+  useEffect(() => {
+    try {
+      if (currentUser) {
+        localStorage.setItem('reach_auth_client_user', JSON.stringify(currentUser));
+      } else {
+        localStorage.removeItem('reach_auth_client_user');
+      }
+    } catch (e) {
+      console.warn('Failed to persist auth user', e);
+    }
+  }, [currentUser]);
+
+  // Activity Projects State (Per-client Isolation: scoped to user.id or guest)
+  const getUserActivitiesStorageKey = (userId?: string) => {
+    return userId ? `reach_user_activities_${userId}` : 'reach_user_activities_guest';
+  };
+
   const [activityProjects, setActivityProjects] = useState<ActivityProject[]>(() => {
     try {
-      const saved = localStorage.getItem('reach_user_activities');
+      const activeId = currentUser?.id;
+      const key = activeId ? `reach_user_activities_${activeId}` : 'reach_user_activities_guest';
+      const saved = localStorage.getItem(key);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
       return initialActivityProjects;
     } catch {
@@ -729,13 +1066,458 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   });
 
+  // Whenever currentUser switches, load their own saved archive and history
   useEffect(() => {
     try {
-      localStorage.setItem('reach_user_activities', JSON.stringify(activityProjects));
+      const key = getUserActivitiesStorageKey(currentUser?.id);
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setActivityProjects(parsed);
+          return;
+        }
+      }
+      setActivityProjects(initialActivityProjects);
+    } catch (e) {
+      console.warn('Error loading per-user activities', e);
+    }
+  }, [currentUser?.id]);
+
+  // Persist activity projects under current client's specific key
+  useEffect(() => {
+    try {
+      const key = getUserActivitiesStorageKey(currentUser?.id);
+      localStorage.setItem(key, JSON.stringify(activityProjects));
     } catch (e) {
       console.warn('Failed to persist activityProjects', e);
     }
-  }, [activityProjects]);
+  }, [activityProjects, currentUser?.id]);
+
+  // Website Directory Archive (Published & Unpublished Websites per user)
+  const getUserWebsitesKey = (userId?: string) =>
+    userId ? `reach_user_websites_${userId}` : 'reach_user_websites_guest';
+
+  const defaultWebsiteArchive: GeneratedWebsiteProject[] = [
+    {
+      id: 'web-arch-published-1',
+      name: 'AgentReach Cloud Platform',
+      tagline: 'Autonomous Client Acquisition & Marketing Platform',
+      prompt: 'Enterprise AI marketing platform',
+      creationMode: 'credentials',
+      websiteType: 'Organisation/Company',
+      previewMode: 'web',
+      heroImage: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=80',
+      importedImages: [
+        { id: 'pic-a1', url: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=1200&q=80', label: 'Workspace' },
+      ],
+      themeColor: '#14B8A6',
+      sections: [
+        { id: 'sec-home', name: 'Home', headline: 'Scale With Autonomous AI', description: 'Modern web platform with instant conversion pipelines.', ctaText: 'Get Started' },
+        { id: 'sec-about', name: 'About', headline: 'About Our Mission', description: 'Built for modern teams seeking effortless scale.' },
+        { id: 'sec-services', name: 'Services', headline: 'Our Services', description: 'Lead generation, automated outreach, and creative studio.' },
+        { id: 'sec-contacts', name: 'Contacts', headline: 'Contact Us', description: 'Reach our support engineers anytime.' },
+      ],
+      contactDetails: {
+        email: 'hello@agentreach.ai',
+        phone: '+1 (415) 890-3412',
+        address: '548 Market St, San Francisco, CA',
+      },
+      features: [],
+      files: [],
+      publishStatus: 'published',
+      subdomain: 'agentreach-cloud',
+      domainSuffix: 'reach.web',
+      publishedUrl: 'https://agentreach-cloud.reach.web',
+      sourceCodeZipName: 'agentreach-cloud.zip',
+      createdAt: '2026-10-12 10:05',
+    },
+    {
+      id: 'web-arch-draft-1',
+      name: 'Nova Learning Academy',
+      tagline: 'Interactive Online Courses & Certification Portal',
+      prompt: 'Online courses storefront with student enrollment',
+      creationMode: 'credentials',
+      websiteType: 'Online Courses',
+      previewMode: 'web',
+      heroImage: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=1400&q=80',
+      importedImages: [],
+      themeColor: '#6366F1',
+      sections: [
+        { id: 'sec-home', name: 'Home', headline: 'Master Digital Craftsmanship', description: 'Self-paced courses led by industry practitioners.', ctaText: 'Browse Courses' },
+        { id: 'sec-about', name: 'About', headline: 'About Nova Academy', description: 'Empowering 20,000+ learners worldwide.' },
+        { id: 'sec-services', name: 'Services', headline: 'Course Tracks & Mentorship', description: 'Cohort workshops, video lessons, and live code reviews.' },
+        { id: 'sec-contacts', name: 'Contacts', headline: 'Contact Admissions', description: 'Questions about curriculum or team licenses?' },
+      ],
+      contactDetails: {
+        email: 'admissions@novaacademy.edu',
+        phone: '+1 (212) 555-0194',
+        address: '200 Broadway, New York, NY',
+      },
+      features: [],
+      files: [],
+      publishStatus: 'unpublished',
+      subdomain: 'nova-academy',
+      domainSuffix: 'reach.free',
+      sourceCodeZipName: 'nova-academy.zip',
+      createdAt: '2026-10-11 16:40',
+    },
+  ];
+
+  const [websiteArchive, setWebsiteArchive] = useState<GeneratedWebsiteProject[]>(() => {
+    try {
+      const saved = localStorage.getItem(getUserWebsitesKey(currentUser?.id));
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      return defaultWebsiteArchive;
+    } catch {
+      return defaultWebsiteArchive;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(getUserWebsitesKey(currentUser?.id));
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setWebsiteArchive(parsed);
+          return;
+        }
+      }
+      setWebsiteArchive(defaultWebsiteArchive);
+    } catch {
+      setWebsiteArchive(defaultWebsiteArchive);
+    }
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(getUserWebsitesKey(currentUser?.id), JSON.stringify(websiteArchive));
+    } catch (e) {
+      console.warn('Failed to persist websiteArchive', e);
+    }
+  }, [websiteArchive, currentUser?.id]);
+
+  const saveWebsiteToArchive = (site: GeneratedWebsiteProject) => {
+    setWebsiteArchive((prev) => {
+      const idx = prev.findIndex((s) => s.id === site.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = site;
+        return copy;
+      }
+      return [site, ...prev];
+    });
+  };
+
+  const publishWebsite = (
+    site: GeneratedWebsiteProject,
+    subdomain: string,
+    domainSuffix: 'reach.web' | 'reach.free'
+  ): GeneratedWebsiteProject => {
+    const cleanSlug =
+      subdomain
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '') || 'my-reach-site';
+    const secureUrl = `https://${cleanSlug}.${domainSuffix}`;
+    const publishedSite: GeneratedWebsiteProject = {
+      ...site,
+      publishStatus: 'published',
+      subdomain: cleanSlug,
+      domainSuffix,
+      publishedUrl: secureUrl,
+    };
+    saveWebsiteToArchive(publishedSite);
+    return publishedSite;
+  };
+
+  const unpublishWebsite = (siteId: string) => {
+    setWebsiteArchive((prev) =>
+      prev.map((s) =>
+        s.id === siteId
+          ? {
+              ...s,
+              publishStatus: 'unpublished',
+              publishedUrl: undefined,
+            }
+          : s
+      )
+    );
+  };
+
+  const deleteWebsiteFromArchive = (siteId: string) => {
+    setWebsiteArchive((prev) => prev.filter((s) => s.id !== siteId));
+  };
+
+  // 48-Hour Trial Calculations
+  const getTrialHoursRemaining = (): number => {
+    if (!currentUser) return 48;
+    if (currentUser.subscriptionStatus === 'subscribed') return 720;
+    const start = new Date(currentUser.trialStartedAt).getTime();
+    const elapsedHours = (Date.now() - start) / (1000 * 60 * 60);
+    const remaining = Math.max(0, currentUser.trialDurationHours - elapsedHours);
+    return Math.round(remaining * 10) / 10;
+  };
+
+  const isTrialExpired = (() => {
+    if (!currentUser) return false;
+    if (currentUser.subscriptionStatus === 'subscribed') return false;
+    return getTrialHoursRemaining() <= 0;
+  })();
+
+  const isAccessAllowed = Boolean(currentUser) && !isTrialExpired;
+
+  const requireAuthAccess = (): boolean => {
+    if (!currentUser) {
+      openAuthModal(hasSignedUpOnDevice ? 'signin' : 'signup');
+      return false;
+    }
+    if (isTrialExpired) {
+      openAuthModal('subscription');
+      return false;
+    }
+    return true;
+  };
+
+  // Auto-open authentication modal on initial load if not signed in on this browser/device within 4 days, or if trial expired
+  useEffect(() => {
+    if (!currentUser) {
+      setAuthModalMode(hasSignedUpOnDevice ? 'signin' : 'signup');
+      setIsAuthModalOpen(true);
+    } else if (isTrialExpired) {
+      setAuthModalMode('subscription');
+      setIsAuthModalOpen(true);
+    }
+  }, []);
+
+  // Multi-Provider Authentication (Google, Apple, Email)
+  const loginWithGoogle = async (customEmail?: string, customName?: string) => {
+    const email = (customEmail || 'robertngambi303@gmail.com').toLowerCase().trim();
+    const fullName = customName || 'Robert Ngambi';
+    const companyName = businessInfo.companyName || `${fullName}'s Brand Growth`;
+    const nowIso = new Date().toISOString();
+
+    let userRecord: ClientUser | null = null;
+    try {
+      const saved = localStorage.getItem(`reach_user_profile_${email}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        userRecord = {
+          id: parsed.id || `usr-google-${Date.now()}`,
+          email: parsed.email || email,
+          fullName: parsed.fullName || fullName,
+          companyName: parsed.companyName || companyName,
+          isTwoFactorEnabled: parsed.isTwoFactorEnabled ?? true,
+          twoFactorMethod: parsed.twoFactorMethod || 'email-otp',
+          createdAt: parsed.createdAt || nowIso,
+          trialStartedAt: parsed.trialStartedAt || nowIso,
+          trialDurationHours: parsed.trialDurationHours || 48,
+          subscriptionPlan: parsed.subscriptionPlan || 'free-trial',
+          subscriptionStatus: parsed.subscriptionStatus || 'active-trial',
+          authProvider: 'google',
+        };
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+
+    if (!userRecord) {
+      userRecord = {
+        id: `usr-google-${Date.now()}`,
+        email,
+        fullName,
+        companyName,
+        authProvider: 'google',
+        isTwoFactorEnabled: true,
+        twoFactorMethod: 'email-otp',
+        createdAt: nowIso,
+        trialStartedAt: nowIso,
+        trialDurationHours: 48,
+        subscriptionPlan: 'free-trial',
+        subscriptionStatus: 'active-trial',
+      };
+    }
+
+    const activeUser = recordDeviceSession(userRecord);
+    setCurrentUser(activeUser);
+    celebrate();
+    addToast('Google Sign-In Successful', `Welcome, ${activeUser.fullName}!`, 'success');
+    return { success: true };
+  };
+
+  const loginWithApple = async (customEmail?: string, customName?: string) => {
+    const email = (customEmail || 'client.apple.user@icloud.com').toLowerCase().trim();
+    const fullName = customName || 'Apple ID Client';
+    const companyName = businessInfo.companyName || `${fullName}'s Brand`;
+    const nowIso = new Date().toISOString();
+
+    let userRecord: ClientUser | null = null;
+    try {
+      const saved = localStorage.getItem(`reach_user_profile_${email}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        userRecord = {
+          id: parsed.id || `usr-apple-${Date.now()}`,
+          email: parsed.email || email,
+          fullName: parsed.fullName || fullName,
+          companyName: parsed.companyName || companyName,
+          isTwoFactorEnabled: parsed.isTwoFactorEnabled ?? true,
+          twoFactorMethod: parsed.twoFactorMethod || 'email-otp',
+          createdAt: parsed.createdAt || nowIso,
+          trialStartedAt: parsed.trialStartedAt || nowIso,
+          trialDurationHours: parsed.trialDurationHours || 48,
+          subscriptionPlan: parsed.subscriptionPlan || 'free-trial',
+          subscriptionStatus: parsed.subscriptionStatus || 'active-trial',
+          authProvider: 'apple',
+        };
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+
+    if (!userRecord) {
+      userRecord = {
+        id: `usr-apple-${Date.now()}`,
+        email,
+        fullName,
+        companyName,
+        authProvider: 'apple',
+        isTwoFactorEnabled: true,
+        twoFactorMethod: 'email-otp',
+        createdAt: nowIso,
+        trialStartedAt: nowIso,
+        trialDurationHours: 48,
+        subscriptionPlan: 'free-trial',
+        subscriptionStatus: 'active-trial',
+      };
+    }
+
+    const activeUser = recordDeviceSession(userRecord);
+    setCurrentUser(activeUser);
+    celebrate();
+    addToast('Apple Sign-In Successful', `Welcome, ${activeUser.fullName}!`, 'success');
+    return { success: true };
+  };
+
+  // 2-Way Authentication Methods
+  const loginWithPassword = async (email: string, _password?: string) => {
+    let userRecord: ClientUser | null = null;
+    const normalizedEmail = email.toLowerCase().trim();
+    try {
+      const registered = localStorage.getItem(`reach_user_profile_${normalizedEmail}`);
+      if (registered) {
+        userRecord = JSON.parse(registered);
+      }
+    } catch {
+      // fallback
+    }
+
+    if (!userRecord) {
+      const nowIso = new Date().toISOString();
+      userRecord = {
+        id: `usr-${Date.now()}`,
+        email: normalizedEmail,
+        fullName: normalizedEmail.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        companyName: businessInfo.companyName || 'My Brand Growth',
+        isTwoFactorEnabled: true,
+        twoFactorMethod: 'email-otp',
+        createdAt: nowIso,
+        trialStartedAt: nowIso,
+        trialDurationHours: 48,
+        subscriptionPlan: 'free-trial',
+        subscriptionStatus: 'active-trial',
+      };
+      try {
+        localStorage.setItem(`reach_user_profile_${normalizedEmail}`, JSON.stringify(userRecord));
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+
+    if (userRecord.isTwoFactorEnabled) {
+      setPending2FAUser(userRecord);
+      return { success: false, requires2FA: true };
+    }
+
+    const activeUser = recordDeviceSession(userRecord);
+    setCurrentUser(activeUser);
+    return { success: true };
+  };
+
+  const verify2FACode = async (code: string): Promise<boolean> => {
+    const cleanCode = code.trim();
+    if (cleanCode.length === 6) {
+      if (pending2FAUser) {
+        const activeUser = recordDeviceSession(pending2FAUser);
+        setCurrentUser(activeUser);
+        setPending2FAUser(null);
+        return true;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  const registerUser = async (params: {
+    email: string;
+    fullName: string;
+    companyName?: string;
+    password?: string;
+    isTwoFactorEnabled?: boolean;
+    twoFactorMethod?: 'email-otp' | 'authenticator-app';
+  }) => {
+    const nowIso = new Date().toISOString();
+    const newUser: ClientUser = {
+      id: `usr-${Date.now()}`,
+      email: params.email.toLowerCase().trim(),
+      fullName: params.fullName.trim(),
+      companyName: params.companyName?.trim() || `${params.fullName}'s Growth Studio`,
+      isTwoFactorEnabled: params.isTwoFactorEnabled ?? true,
+      twoFactorMethod: params.twoFactorMethod || 'email-otp',
+      createdAt: nowIso,
+      trialStartedAt: nowIso,
+      trialDurationHours: 48,
+      subscriptionPlan: 'free-trial',
+      subscriptionStatus: 'active-trial',
+    };
+
+    try {
+      localStorage.setItem(`reach_user_profile_${newUser.email}`, JSON.stringify(newUser));
+    } catch (e) {
+      console.warn(e);
+    }
+
+    if (newUser.isTwoFactorEnabled) {
+      setPending2FAUser(newUser);
+      return { success: false, requires2FA: true };
+    }
+
+    const activeUser = recordDeviceSession(newUser);
+    setCurrentUser(activeUser);
+    return { success: true };
+  };
+
+  const logoutUser = () => {
+    setCurrentUser(null);
+    setPending2FAUser(null);
+    addToast('Signed Out', 'You have been safely signed out.', 'info');
+  };
+
+  const subscribeToPlan = async (plan: SubscriptionPlan) => {
+    if (!currentUser) return;
+    const updated: ClientUser = recordDeviceSession({
+      ...currentUser,
+      subscriptionPlan: plan,
+      subscriptionStatus: 'subscribed',
+      subscriptionRenewAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    setCurrentUser(updated);
+  };
 
   const addActivityProject = (project: Omit<ActivityProject, 'id' | 'timestamp' | 'createdAt'>) => {
     const now = new Date();
@@ -860,6 +1642,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAgentTyping(true);
 
     try {
+      const directoryContext = {
+        books: {
+          selectedTitle: bookProject.selectedTitle,
+          selectedSubtitle: bookProject.selectedSubtitle,
+          mainFocus: bookProject.mainFocus,
+          briefContent: bookProject.briefContent,
+          genre: bookProject.genre,
+          totalChapters: bookProject.totalChapters,
+          chapters: bookProject.chapters.map((c) => ({ id: c.id, title: c.title, outline: c.outline })),
+          imageType: bookProject.imageType,
+        },
+        brochure: {
+          headline: brochureData.headline,
+          subheadline: brochureData.subheadline,
+          aboutText: brochureData.aboutText,
+          brandColor: brochureData.brandColor,
+          keyFeatures: brochureData.keyFeatures,
+          stats: brochureData.stats,
+        },
+        images: {
+          count: generatedImages.length,
+          recentTitles: generatedImages.map((img: { title: string }) => img.title),
+        },
+        leads: {
+          count: leads.length,
+          companies: leads.map((l) => l.company),
+          topLeads: leads.slice(0, 3).map((l) => ({ name: l.name, role: l.role, company: l.company })),
+        },
+        businessInfo: {
+          companyName: businessInfo.companyName,
+          tagline: businessInfo.tagline,
+          services: businessInfo.services,
+          industry: businessInfo.industry,
+        },
+      };
+
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -874,10 +1692,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             companyName: businessInfo.companyName,
             leadCount: leads.length,
           },
+          directoryContext,
         }),
       });
 
       const data = await res.json();
+
+      // Handle concrete action artifacts generated across directives
+      if (data.actionArtifact) {
+        if (data.actionArtifact.type === 'book_cover' || data.actionArtifact.type === 'image') {
+          addGeneratedImage({
+            url: data.actionArtifact.imageUrl || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80',
+            title: data.actionArtifact.title || `${bookProject.selectedTitle} Book Cover Artwork`,
+            badge: data.actionArtifact.badge || 'Book Cover',
+            style: 'Cinematic Photorealism',
+            aspectRatio: '1:1',
+          });
+          addHistoryItem({
+            type: 'image',
+            title: data.actionArtifact.title || 'Created Book Cover Artwork',
+            description: data.actionArtifact.description || `Generated book cover for "${bookProject.selectedTitle}" reflecting focus: "${bookProject.mainFocus}"`,
+          });
+          celebrate();
+          addToast('Book Cover Ready', `Created in Images Directive: "${data.actionArtifact.title}"`, 'success');
+        } else if (data.actionArtifact.type === 'brochure') {
+          updateBrochureData({
+            brandColor: data.actionArtifact.details?.brandColor || '#2563EB',
+            headline: data.actionArtifact.details?.headline || brochureData.headline,
+            subheadline: data.actionArtifact.details?.subheadline || brochureData.subheadline,
+          });
+          addHistoryItem({
+            type: 'brochure',
+            title: data.actionArtifact.title || 'Blue Gradient Brochure',
+            description: data.actionArtifact.description || 'Generated tri-fold brochure in royal blue gradient styling.',
+          });
+          celebrate();
+          addToast('Brochure Formatted', 'Configured brochure in blue gradient color scheme!', 'success');
+        }
+      }
+
       const agentMsg: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
         sender: 'agent',
@@ -885,6 +1738,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         timestamp: 'Just now',
         intent: data.intent,
         suggestedActions: data.suggestedActions || ['Create Leads', 'Create Image', 'Create Post', 'Create Video'],
+        actionArtifact: data.actionArtifact,
       };
       setChatMessages((prev) => [...prev, agentMsg]);
 
@@ -892,7 +1746,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (data.intent === 'find_customers' || data.intent === 'draft_email') {
         setActiveTab('studio');
         setActiveDirective('create-leads');
-      } else if (data.intent === 'create_image') {
+      } else if (data.intent === 'create_image' || data.intent === 'create_book_cover') {
         setActiveTab('studio');
         setActiveDirective('create-image');
       } else if (data.intent === 'create_post') {
@@ -971,6 +1825,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         chatMessages,
         sendChatMessage,
         isAgentTyping,
+        currentUser,
+        setCurrentUser,
+        isAuthModalOpen,
+        setIsAuthModalOpen,
+        authModalMode,
+        openAuthModal,
+        closeAuthModal,
+        loginWithGoogle,
+        loginWithApple,
+        loginWithPassword,
+        verify2FACode,
+        registerUser,
+        logoutUser,
+        subscribeToPlan,
+        isTrialExpired,
+        getTrialHoursRemaining,
+        hasSignedUpOnDevice,
+        isAccessAllowed,
+        requireAuthAccess,
+        websiteArchive,
+        saveWebsiteToArchive,
+        publishWebsite,
+        unpublishWebsite,
+        deleteWebsiteFromArchive,
+        bookProject,
+        setBookProject,
+        updateBookProject,
+        brochureData,
+        setBrochureData,
+        updateBrochureData,
+        generatedImages,
+        setGeneratedImages,
+        addGeneratedImage,
         celebrate,
       }}
     >

@@ -12,6 +12,11 @@ import {
   Zap,
   Menu,
   X,
+  ShieldCheck,
+  Lock,
+  LogIn,
+  CreditCard,
+  Clock,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -25,6 +30,10 @@ export const Header: React.FC<{ onMobileMenuClick?: () => void }> = ({ onMobileM
     setActiveDirective,
     historyItems,
     businessInfo,
+    currentUser,
+    openAuthModal,
+    getTrialHoursRemaining,
+    isTrialExpired,
   } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -165,43 +174,112 @@ export const Header: React.FC<{ onMobileMenuClick?: () => void }> = ({ onMobileM
           <span className="text-xs font-semibold hidden sm:inline">Reach AI</span>
         </button>
 
-        {/* User Profile Avatar with Menu */}
-        <div className="relative">
+        {/* 48-Hour Trial / Subscription Pill Indicator */}
+        {currentUser && (
           <button
-            onClick={() => {
-              setShowUserMenu(!showUserMenu);
-              setShowNotifications(false);
-            }}
-            className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-white/5 border border-transparent hover:border-white/10 transition-all cursor-pointer"
+            onClick={() => openAuthModal('subscription')}
+            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+              currentUser.subscriptionStatus === 'subscribed'
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                : isTrialExpired
+                ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 animate-pulse'
+                : 'bg-indigo-500/15 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25'
+            }`}
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 p-0.5 shrink-0 shadow-sm">
-              <div className="w-full h-full rounded-full bg-[#0F0F1E] flex items-center justify-center text-xs font-bold text-white">
-                {businessInfo.companyName.charAt(0) || 'A'}
-              </div>
-            </div>
-            <div className="hidden xl:flex flex-col text-left">
-              <span className="text-xs font-semibold text-white leading-tight truncate max-w-[100px]">
-                {businessInfo.companyName}
-              </span>
-              <span className="text-[10px] text-indigo-400 font-medium">Growth Tier</span>
-            </div>
+            {currentUser.subscriptionStatus === 'subscribed' ? (
+              <>
+                <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{currentUser.subscriptionPlan.toUpperCase()}</span>
+              </>
+            ) : isTrialExpired ? (
+              <>
+                <Lock className="w-3.5 h-3.5 text-rose-400" />
+                <span>Trial Expired · Subscribe</span>
+              </>
+            ) : (
+              <>
+                <Clock className="w-3.5 h-3.5 text-indigo-400" />
+                <span>{getTrialHoursRemaining()}h Trial Left</span>
+              </>
+            )}
           </button>
+        )}
 
-          {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-56 rounded-2xl glass-panel p-2 shadow-2xl border border-white/10 z-50">
-              <div className="p-2 border-b border-white/10">
-                <div className="text-xs font-bold text-white">{businessInfo.companyName}</div>
-                <div className="text-[11px] text-slate-400 truncate">{businessInfo.contactInfo.email}</div>
+        {/* User Profile Avatar with Menu / Prominent Sign In Button */}
+        <div className="relative">
+          {currentUser ? (
+            <button
+              onClick={() => {
+                setShowUserMenu(!showUserMenu);
+                setShowNotifications(false);
+              }}
+              className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-white/5 border border-transparent hover:border-white/10 transition-all cursor-pointer"
+            >
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 p-0.5 shrink-0 shadow-sm">
+                <div className="w-full h-full rounded-full bg-[#0F0F1E] flex items-center justify-center text-xs font-bold text-white">
+                  {currentUser.fullName.charAt(0) || 'C'}
+                </div>
               </div>
+              <div className="hidden xl:flex flex-col text-left">
+                <span className="text-xs font-semibold text-white leading-tight truncate max-w-[110px]">
+                  {currentUser.fullName}
+                </span>
+                <span className="text-[10px] text-indigo-400 font-medium flex items-center gap-1">
+                  <ShieldCheck className="w-2.5 h-2.5 text-emerald-400" />
+                  <span>
+                    {currentUser.authProvider === 'google'
+                      ? 'Google'
+                      : currentUser.authProvider === 'apple'
+                      ? 'Apple'
+                      : '2FA Active'}
+                  </span>
+                </span>
+              </div>
+            </button>
+          ) : (
+            <button
+              onClick={() => openAuthModal()}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 hover:brightness-110 text-white text-xs font-bold shadow-lg shadow-indigo-500/25 transition-all cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
+            </button>
+          )}
+
+          {showUserMenu && currentUser && (
+            <div className="absolute right-0 mt-2 w-64 rounded-2xl glass-panel p-2 shadow-2xl border border-white/10 z-50 bg-[#0F0F22]/98 backdrop-blur-xl">
+              <div className="p-3 border-b border-white/10 space-y-1">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-white truncate">{currentUser.fullName}</div>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    2FA Verified
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">{currentUser.email}</div>
+                <div className="text-[10px] text-indigo-300 font-semibold">{currentUser.companyName}</div>
+              </div>
+
               <div className="py-1">
                 <button
                   onClick={() => {
-                    setActiveTab('settings');
+                    openAuthModal('subscription');
+                    setShowUserMenu(false);
+                  }}
+                  className="w-full text-left px-3 py-2 text-xs text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors flex items-center justify-between"
+                >
+                  <span>Subscription & Plans</span>
+                  <span className="text-[10px] font-mono text-emerald-400">
+                    {currentUser.subscriptionStatus === 'subscribed' ? 'Active' : `${getTrialHoursRemaining()}h left`}
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
+                    openAuthModal('profile');
                     setShowUserMenu(false);
                   }}
                   className="w-full text-left px-3 py-2 text-xs text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
                 >
-                  Brand & Settings
+                  Account & 2-Way Security
                 </button>
                 <button
                   onClick={() => {
@@ -210,7 +288,7 @@ export const Header: React.FC<{ onMobileMenuClick?: () => void }> = ({ onMobileM
                   }}
                   className="w-full text-left px-3 py-2 text-xs text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition-colors"
                 >
-                  Campaign Archive
+                  My Personal Archive
                 </button>
               </div>
             </div>

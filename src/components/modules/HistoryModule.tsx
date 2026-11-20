@@ -102,7 +102,7 @@ export const HistoryModule: React.FC = () => {
   if (viewMode === 'locations') {
     return (
       <div className="space-y-4">
-        {/* View Mode Switcher Header Bar */}
+        {/* Clean View Mode Switcher Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl glass-panel border border-white/10 bg-black/40">
           <div className="flex items-center gap-2">
             <button
@@ -110,14 +110,14 @@ export const HistoryModule: React.FC = () => {
               className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold text-xs shadow-md shadow-indigo-500/20"
             >
               <FolderClock className="w-4 h-4 text-white" />
-              <span>Directive Locations (My Activities)</span>
+              <span>Activities by Directive</span>
             </button>
             <button
               onClick={() => setViewMode('feed')}
               className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 font-bold text-xs transition-all cursor-pointer"
             >
               <History className="w-4 h-4 text-slate-400" />
-              <span>Scan & Event Logs ({historyItems.length})</span>
+              <span>Event Logs ({historyItems.length})</span>
             </button>
           </div>
 
@@ -127,7 +127,7 @@ export const HistoryModule: React.FC = () => {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 text-xs font-semibold cursor-pointer"
           >
             <X className="w-4 h-4" />
-            <span>Return to Studio</span>
+            <span>Studio</span>
           </button>
         </div>
 
