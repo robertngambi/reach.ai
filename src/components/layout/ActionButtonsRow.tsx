@@ -38,7 +38,7 @@ export const ActionButtonsRow: React.FC<ActionButtonsRowProps> = ({
       icon: Image,
       gradient: 'from-pink-500 via-rose-500 to-amber-500',
       glowColor: 'group-hover:shadow-[0_0_25px_rgba(244,63,94,0.4)]',
-      description: 'Realistic, 3D, & Ad Banners',
+      description: 'Logos, Ad Banners, Flyers, Cards & Brochures',
     },
     {
       id: 'create-post',
@@ -46,7 +46,7 @@ export const ActionButtonsRow: React.FC<ActionButtonsRowProps> = ({
       icon: FileText,
       gradient: 'from-indigo-500 via-purple-500 to-pink-500',
       glowColor: 'group-hover:shadow-[0_0_25px_rgba(99,102,241,0.4)]',
-      description: 'LinkedIn, X, IG & TikTok',
+      description: 'Docs, Attached Images & Multi-Platform Dispatch',
     },
     {
       id: 'create-video',
@@ -56,19 +56,11 @@ export const ActionButtonsRow: React.FC<ActionButtonsRowProps> = ({
       glowColor: 'group-hover:shadow-[0_0_25px_rgba(139,92,246,0.4)]',
       description: 'Scripts, Scenes & Neural Voice',
     },
-    {
-      id: 'create-brochure',
-      label: 'Brochures',
-      icon: BookOpen,
-      gradient: 'from-cyan-500 via-teal-500 to-emerald-500',
-      glowColor: 'group-hover:shadow-[0_0_25px_rgba(34,211,238,0.4)]',
-      description: 'Tri-Folds, Flyers & Print PDFs',
-    },
   ];
 
   if (compact) {
     return (
-      <div className={`grid grid-cols-2 gap-2 ${className}`}>
+      <div className={`grid grid-cols-1 gap-2 ${className}`}>
         {actionItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -111,7 +103,7 @@ export const ActionButtonsRow: React.FC<ActionButtonsRowProps> = ({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {actionItems.map((item, idx) => {
           const Icon = item.icon;
           return (

@@ -155,8 +155,37 @@ export interface BrochureData {
   brandColor?: string;
 }
 
+export interface SocialLinkEntry {
+  id: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+  isCustom?: boolean;
+}
+
+export interface AutoVideoDispatchState {
+  trialStartedAt: string;
+  trialVideosGenerated: number;
+  lastTrialVideoAt?: string | null;
+  isSubscribed: boolean;
+  subscriptionPlanVideosPerDay: 1 | 2 | 4 | 6;
+  subscriptionPrice: number;
+  subscriptionStartedAt?: string | null;
+  subscriptionExpiresAt?: string | null;
+  isActive: boolean;
+  videoScene: string;
+  actionPrompt: string;
+  videosPerDay: 1 | 2 | 4 | 6;
+  duration: '1min' | '2min' | '4min' | '8min';
+  timeFrame: 'daytime' | 'mid-night' | 'both';
+  selectedPlatforms: string[];
+  paymentMethod?: 'card' | 'google-pay' | 'paypal';
+}
+
 export interface VideoAutomationSettings {
   visualEra: 'Ancient style' | '20th century' | 'Modern world' | 'Cartoons' | 'Cyberpunk';
+  instantFormat?: string;
+  instantDuration?: '15s' | '30s' | '1min' | '2min' | '3min' | '5min' | '8min';
   autoGenerateEnabled: boolean;
   dailyBatchCount: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   scheduleTime: 'Day' | 'Night' | 'Both (24/7)';
@@ -167,7 +196,10 @@ export interface VideoAutomationSettings {
     youtube: { enabled: boolean; url: string };
     linkedin: { enabled: boolean; url: string };
     twitter: { enabled: boolean; url: string };
+    [key: string]: { enabled: boolean; url: string };
   };
+  socialLinksList?: SocialLinkEntry[];
+  autoDispatch?: AutoVideoDispatchState;
 }
 
 export interface DirectiveSettings {
@@ -215,7 +247,7 @@ export interface DirectiveSettings {
     defaultGenre: string;
     defaultAlignment: 'left' | 'center' | 'justify' | 'right';
     enableIllustrations: boolean;
-    imagesPerChapter: 2 | 5 | 8 | 10;
+    imagesPerChapter: 1 | 2 | 3;
     defaultImageType: string;
     antiAiStrictCadence: boolean;
   };
@@ -378,7 +410,7 @@ export interface BookProject {
   // Book Settings
   alignment: TextAlignment;
   enableImageGeneration: boolean;
-  imagesPerChapter: 2 | 5 | 8 | 10;
+  imagesPerChapter: 1 | 2 | 3;
   imageType: BookImageType;
 }
 
@@ -391,7 +423,7 @@ export interface HistoryItem {
   meta?: any;
 }
 
-export type SettingsSectionId = GeneratorDirective | 'general' | 'brand' | 'my-activities';
+export type SettingsSectionId = GeneratorDirective | 'social-links' | 'general' | 'brand' | 'my-activities';
 
 export interface ActivityProject {
   id: string;

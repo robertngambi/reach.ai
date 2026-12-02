@@ -2297,42 +2297,31 @@ export const WebsiteStudioPreview: React.FC<WebsiteStudioPreviewProps> = ({
                     return (
                       <div
                         key={rec.id}
-                        className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                        className="py-3 flex items-center justify-between gap-3 text-xs"
                       >
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono font-extrabold text-emerald-300 text-xs">
-                              {displayKey}
-                            </span>
-                            <span className="text-[10px] font-mono font-bold text-teal-400 uppercase">
-                              [{rec.type}]
-                            </span>
-                            <span className="text-white font-semibold">{rec.label}</span>
-                          </div>
-                          <div className="font-mono text-[11px] text-slate-400">
-                            Host: <span className="text-slate-200 font-bold">{rec.host}</span>
-                          </div>
+                        <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
+                          <span className="font-mono font-extrabold text-emerald-300 text-xs">
+                            {displayKey}
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-teal-400 uppercase">
+                            [{rec.type}]
+                          </span>
+                          <span className="text-slate-300 font-medium">{rec.label}</span>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyRecord(rec.id, displayKey)}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
-                          >
-                            {copiedRecordId === rec.id ? (
-                              <>
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" />
-                                <span>Copy {displayKey}</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyRecord(rec.id, displayKey)}
+                          title={`Copy ${displayKey}`}
+                          aria-label={`Copy ${displayKey}`}
+                          className="p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                        >
+                          {copiedRecordId === rec.id ? (
+                            <Check className="w-4 h-4 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-4 h-4" />
+                          )}
+                        </button>
                       </div>
                     );
                   })}

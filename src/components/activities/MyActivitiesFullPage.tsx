@@ -87,7 +87,7 @@ export const MyActivitiesFullPage: React.FC<MyActivitiesFullPageProps> = ({ onBa
     {
       id: 'create-image',
       label: 'Images',
-      sublabel: 'Logos, Visuals & Banners',
+      sublabel: 'Logos, Banners, Flyers, Cards & Brochures',
       icon: ImageIcon,
       color: 'text-pink-400',
       accentBg: 'bg-pink-500/15',
@@ -110,15 +110,6 @@ export const MyActivitiesFullPage: React.FC<MyActivitiesFullPageProps> = ({ onBa
       color: 'text-cyan-400',
       accentBg: 'bg-cyan-500/15',
       borderColor: 'border-cyan-500/30',
-    },
-    {
-      id: 'create-brochure',
-      label: 'Brochures',
-      sublabel: 'Tri-Folds, Flyers & Print',
-      icon: BookOpen,
-      color: 'text-emerald-400',
-      accentBg: 'bg-emerald-500/15',
-      borderColor: 'border-emerald-500/30',
     },
     {
       id: 'create-apps',

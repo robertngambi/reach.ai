@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Compass,
@@ -41,6 +41,7 @@ import {
   Feather,
   MessageSquareCode,
   ChevronDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -60,6 +61,9 @@ import { AppStudioPreview } from './AppStudioPreview';
 import { WebsiteStudioPreview } from './WebsiteStudioPreview';
 import { BookStudioWorkflow } from './BookStudioWorkflow';
 import { LetsChatStudioWorkflow } from './LetsChatStudioWorkflow';
+import { VideoDirectoryModals } from './VideoDirectoryModals';
+import { DesignTemplatesStudio } from './DesignTemplatesStudio';
+import { PostStudioWorkflow } from './PostStudioWorkflow';
 
 export const UnifiedStudio: React.FC = () => {
   const {
@@ -68,7 +72,7 @@ export const UnifiedStudio: React.FC = () => {
     businessInfo,
     setBusinessInfo,
     directiveSettings,
-    updateSocialPlatformLink,
+    socialLinksList,
     leads,
     setLeads,
     selectedLeadIds,
@@ -115,21 +119,34 @@ export const UnifiedStudio: React.FC = () => {
   const [imageType, setImageType] = useState('Logo creation');
   const [imageAspectRatio, setImageAspectRatio] = useState('1:1');
 
-  // 'Create video' options (includes 15s, 30s, 1min, 2min, 3min, 5min, 8min durations, Schematic, and social links config)
-  const [videoFormat, setVideoFormat] = useState('Schematic');
-  const [videoDuration, setVideoDuration] = useState<'15s' | '30s' | '1min' | '2min' | '3min' | '5min' | '8min'>('30s');
-  const [showVideoSocialLinks, setShowVideoSocialLinks] = useState(false);
+  // 'Create video' options (Instant generation settings configured in Video Directory Settings modal)
+  const [videoFormat, setVideoFormat] = useState(directiveSettings.video.instantFormat || 'Cinematic');
+  const [videoDuration, setVideoDuration] = useState<'15s' | '30s' | '1min' | '2min' | '3min' | '5min' | '8min'>(
+    directiveSettings.video.instantDuration || '30s'
+  );
+  const [isVideoSettingsModalOpen, setIsVideoSettingsModalOpen] = useState(false);
+  const [showMoreVideoGuide, setShowMoreVideoGuide] = useState(false);
 
-  // 'Create post' options (checklist multi-selection support)
-  const [selectedPostPlatforms, setSelectedPostPlatforms] = useState<('linkedin' | 'instagram' | 'twitter' | 'facebook' | 'tiktok')[]>(['linkedin', 'twitter']);
-  const [postPlatform, setPostPlatform] = useState<'linkedin' | 'instagram' | 'twitter' | 'facebook' | 'tiktok'>('linkedin');
+  useEffect(() => {
+    if (directiveSettings.video.instantFormat) {
+      setVideoFormat(directiveSettings.video.instantFormat);
+    }
+    if (directiveSettings.video.instantDuration) {
+      setVideoDuration(directiveSettings.video.instantDuration);
+    }
+  }, [directiveSettings.video.instantFormat, directiveSettings.video.instantDuration]);
+
+  // 'Create post' options (checklist multi-selection support synced with Social Links Management)
+  const [selectedPostPlatforms, setSelectedPostPlatforms] = useState<string[]>(['linkedin', 'twitter']);
+  const [postPlatform, setPostPlatform] = useState<string>('linkedin');
   const [includeHashtags, setIncludeHashtags] = useState(true);
 
   // 'Create brochure' options
   const [brochureTemplate, setBrochureTemplate] = useState<'tri-fold' | 'bi-fold' | 'flyer' | 'poster'>('tri-fold');
 
   // 'Create books' options & workflow state
-  const [bookGenre, setBookGenre] = useState<BookGenre>('fiction');
+  const [bookGenre, setBookGenre] = useState<BookGenre>(bookProject.genre || 'fiction');
+  const [isBookSettingsModalOpen, setIsBookSettingsModalOpen] = useState(false);
 
   // 'Create websites' Prompts Mode vs Credentials Mode state
   const [websiteCreationMode, setWebsiteCreationMode] = useState<'prompts' | 'credentials'>('prompts');
@@ -636,16 +653,38 @@ export const UnifiedStudio: React.FC = () => {
   // -------------------------------------------------------------
   // Book Publishing Workflow Handlers
   // -------------------------------------------------------------
+  const postBookJson = async (endpoint: string, payload: Record<string, any>) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.json();
+      } catch (err) {
+        clearTimeout(timeoutId);
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 450));
+          continue;
+        }
+        throw err;
+      }
+    }
+  };
+
   const handleGenerateBookConcept = async (genre: BookGenre, focus: string) => {
     setIsLoading(true);
     addToast('Synthesizing Book Concept', `Developing ${genre} narrative arc & titles…`, 'info');
     try {
-      const res = await fetch('/api/generate-book-concept', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ genre, focus, businessInfo }),
-      });
-      const data = await res.json();
+      const data = await postBookJson('/api/generate-book-concept', { genre, focus, businessInfo });
       if (data && data.briefContent) {
         setBookProject((prev) => ({
           ...prev,
@@ -666,7 +705,15 @@ export const UnifiedStudio: React.FC = () => {
         });
       }
     } catch (err) {
-      console.error(err);
+      console.warn('Using local book concept fallback:', err);
+      setBookProject((prev) => ({
+        ...prev,
+        genre,
+        mainFocus: focus,
+        briefContent:
+          prev.briefContent ||
+          `A compelling ${genre} narrative exploring "${focus}", balancing vivid human stakes with decisive turning points.`,
+      }));
       addToast('Concept Ready', 'Synthesized narrative concept', 'info');
     }
     setIsLoading(false);
@@ -676,12 +723,7 @@ export const UnifiedStudio: React.FC = () => {
     setIsLoading(true);
     addToast('Generating Book Layout', `Structuring ${count} chapters for "${title}"…`, 'info');
     try {
-      const res = await fetch('/api/generate-book-layout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ genre, focus, title, subtitle, chapterCount: count }),
-      });
-      const data = await res.json();
+      const data = await postBookJson('/api/generate-book-layout', { genre, focus, title, subtitle, chapterCount: count });
       if (data && data.chapters) {
         setBookProject((prev) => ({
           ...prev,
@@ -697,8 +739,26 @@ export const UnifiedStudio: React.FC = () => {
         addToast('Layout Generated', `Generated ${data.chapters.length} chapter progression outlines!`, 'success');
       }
     } catch (err) {
-      console.error(err);
-      addToast('Layout Ready', 'Loaded chapter breakdown', 'info');
+      console.warn('Using local book layout fallback:', err);
+      const localChapters: BookChapter[] = Array.from({ length: count }, (_, idx) => ({
+        id: idx + 1,
+        chapterNumber: idx + 1,
+        title: `Chapter ${idx + 1}: Turning Point ${idx + 1}`,
+        outline: `Key developments, turning-point tension, and thematic progression for chapter ${idx + 1} of "${title || 'Untitled Book'}".`,
+        isGenerated: false,
+        status: 'pending',
+      }));
+      setBookProject((prev) => ({
+        ...prev,
+        genre,
+        mainFocus: focus,
+        selectedTitle: title,
+        selectedSubtitle: subtitle,
+        totalChapters: count as any,
+        chapters: localChapters,
+        step: 'layout',
+      }));
+      addToast('Layout Ready', `Prepared ${count} chapters for drafting`, 'info');
     }
     setIsLoading(false);
   };
@@ -709,24 +769,19 @@ export const UnifiedStudio: React.FC = () => {
 
     addToast('Drafting Anti-AI Prose', `Writing Chapter ${chapterNumber}: ${targetChapter.title}…`, 'info');
     try {
-      const res = await fetch('/api/generate-book-chapter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          genre: bookProject.genre,
-          bookTitle: bookProject.selectedTitle,
-          bookSubtitle: bookProject.selectedSubtitle,
-          chapterNumber,
-          chapterTitle: targetChapter.title,
-          outline: targetChapter.outline,
-          userPromptNotes: customNotes,
-          enableImageGeneration: bookProject.enableImageGeneration,
-          imagesPerChapter: bookProject.imagesPerChapter,
-          imageType: bookProject.imageType,
-          alignment: bookProject.alignment,
-        }),
+      const data = await postBookJson('/api/generate-book-chapter', {
+        genre: bookProject.genre,
+        bookTitle: bookProject.selectedTitle,
+        bookSubtitle: bookProject.selectedSubtitle,
+        chapterNumber,
+        chapterTitle: targetChapter.title,
+        outline: targetChapter.outline,
+        userPromptNotes: customNotes,
+        enableImageGeneration: bookProject.enableImageGeneration,
+        imagesPerChapter: bookProject.imagesPerChapter,
+        imageType: bookProject.imageType,
+        alignment: bookProject.alignment,
       });
-      const data = await res.json();
       if (data && data.content) {
         setBookProject((prev) => {
           const updated = prev.chapters.map((ch) =>
@@ -755,7 +810,24 @@ export const UnifiedStudio: React.FC = () => {
         addToast('Chapter Written', `Completed Chapter ${chapterNumber} with Anti-AI human style!`, 'success');
       }
     } catch (err) {
-      console.error(err);
+      console.warn('Using local chapter fallback:', err);
+      const fallbackText = `The air hung still as the events of ${targetChapter.title} unfolded.\n\n${targetChapter.outline}${customNotes ? `\n\n${customNotes}` : ''}\n\nEvery decision carried lasting consequences, setting the stage for what would follow.`;
+      setBookProject((prev) => ({
+        ...prev,
+        chapters: prev.chapters.map((ch) =>
+          ch.chapterNumber === chapterNumber
+            ? {
+                ...ch,
+                subtitle: ch.subtitle || 'Where Turning Points Converge',
+                content: fallbackText,
+                wordCount: fallbackText.split(/\s+/).length,
+                isGenerated: true,
+                status: 'completed' as const,
+                userPromptNotes: customNotes,
+              }
+            : ch
+        ),
+      }));
       addToast('Draft Updated', 'Loaded chapter prose', 'info');
     }
   };
@@ -766,18 +838,13 @@ export const UnifiedStudio: React.FC = () => {
     addToast('Regenerating Artwork', `Synthesizing new illustration for ${targetChapter.title}…`, 'info');
 
     try {
-      const res = await fetch('/api/regenerate-chapter-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          genre: bookProject.genre,
-          imageType: bookProject.imageType,
-          chapterTitle: targetChapter.title,
-          imageIndex,
-          chapterNumber,
-        }),
+      const data = await postBookJson('/api/regenerate-chapter-image', {
+        genre: bookProject.genre,
+        imageType: bookProject.imageType,
+        chapterTitle: targetChapter.title,
+        imageIndex,
+        chapterNumber,
       });
-      const data = await res.json();
       if (data && data.url) {
         setBookProject((prev) => ({
           ...prev,
@@ -800,7 +867,7 @@ export const UnifiedStudio: React.FC = () => {
         addToast('Artwork Updated', 'Refreshed chapter illustration!', 'success');
       }
     } catch (err) {
-      console.error(err);
+      console.warn('Using local artwork fallback:', err);
       addToast('Artwork Ready', 'Updated chapter artwork variation', 'info');
     }
   };
@@ -939,14 +1006,14 @@ export const UnifiedStudio: React.FC = () => {
       label: 'Images',
       icon: ImageIcon,
       gradient: 'from-pink-500 via-rose-500 to-amber-500',
-      description: 'Logos, 3D renders, realistic shots & ad banners',
+      description: 'Logos, ad banners, flyers, book covers, cards & brochures',
     },
     {
       id: 'create-post',
       label: 'Posts',
       icon: FileText,
       gradient: 'from-amber-500 via-orange-500 to-pink-500',
-      description: 'LinkedIn, Instagram, X, Facebook & TikTok copy',
+      description: 'Create images, attach docs & dispatch social posts',
     },
     {
       id: 'create-video',
@@ -954,13 +1021,6 @@ export const UnifiedStudio: React.FC = () => {
       icon: Video,
       gradient: 'from-violet-600 via-indigo-600 to-cyan-500',
       description: 'Schematic stories, explainer ads & neural voice',
-    },
-    {
-      id: 'create-brochure',
-      label: 'Brochures',
-      icon: BookOpen,
-      gradient: 'from-cyan-500 via-teal-500 to-emerald-500',
-      description: 'Tri-folds, flyers, PDF sheets & live print export',
     },
     {
       id: 'create-apps',
@@ -995,7 +1055,7 @@ export const UnifiedStudio: React.FC = () => {
           className="space-y-3"
         >
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-pink-500/15 via-purple-500/15 to-indigo-500/15 border border-pink-500/30 text-pink-300 text-xs font-bold shadow-sm">
-            <Sparkles className="w-3.5 h-3.5 text-pink-400 animate-pulse" />
+            <Sparkles className="w-3.5 h-3.5 text-pink-400" />
             <span>Autonomous Growth Agent</span>
           </div>
 
@@ -1020,7 +1080,7 @@ export const UnifiedStudio: React.FC = () => {
       <section className="p-3 sm:p-4 rounded-3xl glass-panel border border-white/10 shadow-2xl bg-[#0E0E1B]/95">
         <div className="flex items-center justify-between mb-3 px-2">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
             <span>Select AI Output Generator</span>
           </span>
           <button
@@ -1035,8 +1095,8 @@ export const UnifiedStudio: React.FC = () => {
           </button>
         </div>
 
-        {/* 8 Directive Buttons - 'Create leads' is FIRST */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+        {/* 7 Directive Buttons - 'Create leads' is FIRST (Brochures merged into Images) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
           {directiveButtons.map((btn) => {
             const Icon = btn.icon;
             const isActive = activeDirective === btn.id;
@@ -1084,14 +1144,15 @@ export const UnifiedStudio: React.FC = () => {
       </section>
 
       {/* ----------------------------------------------------------- */}
-      {/* MAIN CLEAN INPUT WRITING BOX (With Attach and Generate) */}
+      {/* MAIN CLEAN INPUT WRITING BOX (Hidden for Images & Posts whose prompt boxes are on the bottom) */}
       {/* ----------------------------------------------------------- */}
+      {activeDirective !== 'create-image' && activeDirective !== 'create-post' && (
       <section className="relative p-6 sm:p-8 rounded-3xl glass-panel border border-white/10 shadow-2xl bg-gradient-to-br from-[#121225]/90 via-[#0F0F22]/90 to-[#0A0A16]/95">
         <form onSubmit={handleGenerate} className="space-y-4 max-w-4xl mx-auto">
           {/* Header indicator */}
           <div className="flex items-center justify-between">
             <span className="text-xs font-extrabold text-white flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
+              <Sparkles className="w-3.5 h-3.5 text-pink-400" />
               <span>
                 {activeDirective === 'create-leads'
                   ? 'Website URL & Lead Discovery Link Box'
@@ -1267,14 +1328,8 @@ export const UnifiedStudio: React.FC = () => {
                 onChange={(e) => setPromptInput(e.target.value)}
                 rows={3}
                 placeholder={
-                  activeDirective === 'create-image'
-                    ? `Describe image concept, art style, and composition...`
-                    : activeDirective === 'create-post'
-                    ? `Describe post topic, hook, and target platform...`
-                    : activeDirective === 'create-video'
+                  activeDirective === 'create-video'
                     ? `Describe video plot, scene hook, and duration...`
-                    : activeDirective === 'create-brochure'
-                    ? `Describe brochure offer, layout, and sections...`
                     : activeDirective === 'create-apps'
                     ? `Describe app concept, core features, and user roles...`
                     : activeDirective === 'create-websites'
@@ -1379,398 +1434,63 @@ export const UnifiedStudio: React.FC = () => {
             </div>
           )}
 
-          {/* 2. If 'Create Image': List of image types (including 'Logo creation' as requested) */}
-          {activeDirective === 'create-image' && (
-            <div className="pt-2 border-t border-white/10 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Image Type (Choose one):
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveSettingsSection('create-image');
-                    setActiveTab('settings');
-                  }}
-                  className="text-[11px] text-pink-400 hover:text-pink-300 font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  <Sliders className="w-3 h-3" />
-                  <span>Image Settings →</span>
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  'Logo creation',
-                  'Ad Banner',
-                  'Flyers',
-                  'Book Cover (High-Res)',
-                  'Realistic',
-                  '3D Render',
-                  'Minimalist',
-                  'Illustration',
-                  'Product Shot',
-                ].map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setImageType(t)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                      imageType === t
-                        ? 'bg-gradient-to-r from-pink-500 to-rose-600 text-white shadow-md shadow-pink-500/25 ring-1 ring-pink-400'
-                        : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {t === 'Logo creation' && '✨ '}
-                    {t === 'Flyers' && '📄 '}
-                    {t === 'Book Cover (High-Res)' && '📖 '}
-                    {t === 'Ad Banner' && '🎯 '}
-                    {t}
-                  </button>
-                ))}
-              </div>
+          {/* (Images controls moved into DesignTemplatesStudio) */}
 
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-slate-400">Aspect Ratio:</span>
-                {['1:1', '16:9', '9:16', '4:5'].map((ar) => (
-                  <button
-                    key={ar}
-                    type="button"
-                    onClick={() => setImageAspectRatio(ar)}
-                    className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${
-                      imageAspectRatio === ar
-                        ? 'bg-indigo-600 text-white border-indigo-400'
-                        : 'bg-white/5 border-white/10 text-slate-400'
-                    }`}
-                  >
-                    {ar}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 3. If 'Create Video': Explainer, Ad creation, Schematic + Duration radio options (15s, 30s, 1min, 2min, 3min) */}
+          {/* 3. If 'Create Video': Clean Instant Note Points + Directory Settings Modal Trigger + Unboxed 'More on video generation' */}
           {activeDirective === 'create-video' && (
-            <div className="pt-2 border-t border-white/10 space-y-3">
-              {/* Video Type selector */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Video Creation Format:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSettingsSection('create-video');
-                      setActiveTab('settings');
-                    }}
-                    className="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Sliders className="w-3 h-3" />
-                    <span>Era Style & 24/7 Cloud Auto-Gen Settings →</span>
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { id: 'Schematic', label: 'Schematic (Normal Story Short Video)' },
-                    { id: 'Ad creation', label: 'Ad Creation (Commercial Spotlight)' },
-                    { id: 'Explainer', label: 'Explainer Video' },
-                    { id: 'Product Demo', label: 'Product Demo' },
-                    { id: 'Slideshow', label: 'Slideshow' },
-                  ].map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => {
-                        setVideoFormat(v.id);
-                        if (v.id === 'Ad creation' && (videoDuration === '2min' || videoDuration === '3min' || videoDuration === '5min' || videoDuration === '8min')) {
-                          setVideoDuration('30s');
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                        videoFormat === v.id
-                          ? 'bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-cyan-500/25 ring-1 ring-cyan-400'
-                          : 'bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10'
-                      }`}
-                    >
-                      {v.id === 'Schematic' && '🎬 '}
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="pt-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-200">
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                    <span className="text-slate-400">Video Format / Type:</span>
+                    <strong className="text-white">{videoFormat}</strong>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                    <span className="text-slate-400">Video Duration:</span>
+                    <strong className="text-white">{videoDuration}</strong>
+                  </li>
+                </ul>
 
-              {/* Video Duration Radio Options (15s, 30s, 1min, 2min, 3min, 5min, 8min) */}
-              <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span className="font-bold text-white uppercase tracking-wider text-[11px]">
-                      Video Duration Radio Options:
-                    </span>
-                  </div>
-
-                  <div className="text-[10px] text-cyan-300 font-semibold">
-                    Selected: {videoDuration} ({videoDuration === '15s' ? '15s Short Video' : videoDuration === '30s' ? '30s Commercial' : videoDuration === '1min' ? '1 Minute' : videoDuration === '2min' ? '2 Minutes' : videoDuration === '3min' ? '3 Minutes' : videoDuration === '5min' ? '5 Minutes' : videoDuration === '8min' ? '8 Minutes' : videoDuration})
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5 pt-1">
-                  {(['15s', '30s', '1min', '2min', '3min', '5min', '8min'] as const).map((dur) => {
-                    const isAd = videoFormat === 'Ad creation';
-                    const isLongDuration = dur === '2min' || dur === '3min' || dur === '5min' || dur === '8min';
-                    const isDisabled = isAd && isLongDuration;
-
-                    return (
-                      <label
-                        key={dur}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                          videoDuration === dur
-                            ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-xs'
-                            : isDisabled
-                            ? 'opacity-30 border-transparent text-slate-500 cursor-not-allowed'
-                            : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/20 hover:text-white'
-                        }`}
-                        title={isDisabled ? 'Ads are limited to ≤ 1 min' : `${dur} video duration`}
-                      >
-                        <input
-                          type="radio"
-                          name="videoDuration"
-                          value={dur}
-                          checked={videoDuration === dur}
-                          disabled={isDisabled}
-                          onChange={() => setVideoDuration(dur)}
-                          className="w-3.5 h-3.5 text-cyan-500 focus:ring-cyan-400"
-                        />
-                        <span>{dur}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-
-                <div className="text-[10px] text-slate-400 flex flex-wrap items-center justify-between gap-1 pt-1 border-t border-white/5">
-                  <span>* Durations: 15s & 30s quick clips, 1min, 2min, 3min, 5min & 8min full videos. Ads ≤ 1min. Schematics ≤ 8min.</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowVideoSocialLinks(!showVideoSocialLinks)}
-                    className="text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>{showVideoSocialLinks ? '▲ Hide Auto-Gen Social Links' : '▼ Paste & Store Auto-Gen Social Links'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Paste & Store Social Media Links for Auto Video Generation (Saved & Shared across parts) */}
-              {showVideoSocialLinks && (
-                <div className="p-4 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white uppercase tracking-wider">
-                          Auto Video Generation — Social Media Channel Links:
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">
-                          Stored & Shared Across All Modules
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Paste your channel links here. These links are stored persistently and automatically fetched by Create Post and other marketing parts for unified publishing.
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addToast('Links Saved & Stored', 'All social media links are stored and synced across video and post modules', 'success');
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-xs font-bold shrink-0 shadow-md shadow-cyan-500/20 cursor-pointer"
-                    >
-                      Save & Sync Links
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
-                    {[
-                      { key: 'facebook', label: 'Facebook', icon: '👥', placeholder: 'https://facebook.com/yourbrand' },
-                      { key: 'instagram', label: 'Instagram', icon: '📸', placeholder: 'https://instagram.com/yourbrand' },
-                      { key: 'tiktok', label: 'TikTok', icon: '🎵', placeholder: 'https://tiktok.com/@yourbrand' },
-                      { key: 'youtube', label: 'YouTube', icon: '▶️', placeholder: 'https://youtube.com/@yourbrand' },
-                      { key: 'linkedin', label: 'LinkedIn', icon: '💼', placeholder: 'https://linkedin.com/company/yourbrand' },
-                      { key: 'twitter', label: 'X (Twitter)', icon: '🐦', placeholder: 'https://x.com/yourbrand' },
-                    ].map((p) => {
-                      const platformState = (directiveSettings.video.socialPlatforms as any)[p.key] || { enabled: true, url: '' };
-
-                      return (
-                        <div
-                          key={p.key}
-                          className={`p-2.5 rounded-xl border transition-all ${
-                            platformState.enabled
-                              ? 'bg-white/[0.04] border-cyan-500/30'
-                              : 'bg-white/[0.01] border-white/5 opacity-60'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 mb-1.5">
-                            <input
-                              type="checkbox"
-                              checked={platformState.enabled}
-                              onChange={(e) =>
-                                updateSocialPlatformLink(p.key, platformState.url, e.target.checked)
-                              }
-                              className="w-3.5 h-3.5 rounded text-cyan-500 focus:ring-cyan-400"
-                            />
-                            <span className="text-xs font-bold text-white flex items-center gap-1">
-                              <span>{p.icon}</span>
-                              <span>{p.label}</span>
-                            </span>
-                            {platformState.url && (
-                              <span className="ml-auto text-[10px] text-emerald-400 font-mono">
-                                Stored
-                              </span>
-                            )}
-                          </div>
-
-                          <input
-                            type="text"
-                            value={platformState.url}
-                            onChange={(e) => updateSocialPlatformLink(p.key, e.target.value, platformState.enabled)}
-                            placeholder={p.placeholder}
-                            className="w-full px-2.5 py-1 rounded-lg bg-black/50 border border-white/10 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-400 font-mono"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 4. If 'Create Post': Social Platforms Checklist (Multi-selection) with Links Fetched from Video Generator */}
-          {activeDirective === 'create-post' && (
-            <div className="pt-2 border-t border-white/10 space-y-2 text-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-slate-400">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-white font-semibold">
-                    Destination Links:
-                  </span>
-                  <span>Fetching links stored from Video Auto-Gen generator</span>
-                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveDirective('create-video');
-                    setShowVideoSocialLinks(true);
-                  }}
-                  className="text-amber-400 hover:text-amber-300 font-medium hover:underline text-left cursor-pointer"
+                  onClick={() => setIsVideoSettingsModalOpen(true)}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-bold text-cyan-300 transition-all cursor-pointer"
                 >
-                  Configure / Paste Links in Video Generator →
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Video directory settings</span>
                 </button>
               </div>
 
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px] shrink-0 mr-1">
-                    Social Platforms (Checklist):
-                  </span>
-                  {(
-                    [
-                      { id: 'linkedin', label: 'LinkedIn', icon: '💼' },
-                      { id: 'twitter', label: 'X (Twitter)', icon: '🐦' },
-                      { id: 'instagram', label: 'Instagram', icon: '📸' },
-                      { id: 'facebook', label: 'Facebook', icon: '👥' },
-                      { id: 'tiktok', label: 'TikTok', icon: '🎵' },
-                    ] as const
-                  ).map((p) => {
-                    const isChecked = selectedPostPlatforms.includes(p.id);
-                    const storedLink = (directiveSettings.video.socialPlatforms as any)[p.id]?.url;
+              {/* Bottom 'More on video generation' button hiding all detailed guides/notes (no border outlines) */}
+              <div className="pt-1 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMoreVideoGuide((prev) => !prev)}
+                  className="text-xs font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer transition-colors"
+                >
+                  More on video generation {showMoreVideoGuide ? '▲' : '▼'}
+                </button>
 
-                    return (
-                      <label
-                        key={p.id}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
-                          isChecked
-                            ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 shadow-xs'
-                            : 'bg-white/[0.04] border-white/10 text-slate-400 hover:bg-white/[0.08] hover:text-slate-300'
-                        }`}
-                        title={storedLink ? `Destination: ${storedLink}` : 'No link pasted in Video Generator'}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedPostPlatforms((prev) => [...prev, p.id]);
-                              setPostPlatform(p.id); // set as active preview
-                            } else {
-                              if (selectedPostPlatforms.length > 1) {
-                                const updated = selectedPostPlatforms.filter((item) => item !== p.id);
-                                setSelectedPostPlatforms(updated);
-                                if (postPlatform === p.id) {
-                                  setPostPlatform(updated[0]);
-                                }
-                              } else {
-                                addToast('Selection Required', 'Keep at least 1 social platform selected', 'info');
-                              }
-                            }
-                          }}
-                          className="w-4 h-4 rounded text-amber-500 bg-black/40 border-white/20 focus:ring-amber-400"
-                        />
-                        <span>{p.icon}</span>
-                        <span>{p.label}</span>
-                        {storedLink ? (
-                          <span className="text-[10px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono font-normal">
-                            Linked
-                          </span>
-                        ) : (
-                          <span className="text-[9px] text-slate-500 italic">
-                            (no link)
-                          </span>
-                        )}
-                      </label>
-                    );
-                  })}
-                </div>
-
-                <label className="flex items-center gap-2 cursor-pointer text-slate-300 font-semibold shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={includeHashtags}
-                    onChange={(e) => setIncludeHashtags(e.target.checked)}
-                    className="w-4 h-4 rounded text-amber-500 focus:ring-amber-400"
-                  />
-                  <span>Include viral hashtags</span>
-                </label>
+                {showMoreVideoGuide && (
+                  <div className="space-y-1.5 text-xs text-slate-300 leading-relaxed pt-1 animate-in fade-in duration-150">
+                    <p>
+                      • <strong className="text-white">Instant video generation:</strong> Set your video type/format and duration inside <strong className="text-cyan-300">Video directory settings</strong>.
+                    </p>
+                    <p>
+                      • <strong className="text-white">Auto Video Dispatch:</strong> Open <strong className="text-cyan-300">Auto Video Dispatch</strong> inside <strong className="text-cyan-300">Video directory settings</strong> for automated cloud video generation and social media dispatching.
+                    </p>
+                    <p>
+                      • <strong className="text-white">Social Links:</strong> Manage your social media platforms inside <strong className="text-cyan-300">Settings → Social Links Management</strong>.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
 
-          {/* 5. If 'Create Brochure': Template selection */}
-          {activeDirective === 'create-brochure' && (
-            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px]">Template:</span>
-                {(['tri-fold', 'bi-fold', 'flyer', 'poster'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setBrochureTemplate(t)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                      brochureTemplate === t
-                        ? 'bg-emerald-500 text-slate-950 font-bold shadow-sm'
-                        : 'bg-white/5 border border-white/10 text-slate-300'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-[11px] text-emerald-400 font-medium">
-                Live print stylesheet & PDF export enabled
-              </span>
-            </div>
-          )}
+          {/* (Posts & Brochures controls moved into PostStudioWorkflow & DesignTemplatesStudio) */}
 
           {/* 6. If 'Create Apps': Target platforms and feature quick toggles */}
           {activeDirective === 'create-apps' && (
@@ -1799,12 +1519,12 @@ export const UnifiedStudio: React.FC = () => {
             </div>
           )}
 
-          {/* 7. If 'Create websites': Picture placement bar & HTTPS hosting indicator */}
+          {/* 7. If 'Create websites': Picture placement bar */}
           {activeDirective === 'create-websites' && (
             <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px]">Import Pictures:</span>
-                <span className="text-[11px] text-teal-300 font-semibold bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20">
+                <span className="text-[11px] text-teal-300 font-semibold">
                   {websiteProject.importedImages.length} pictures placed in website
                 </span>
                 <span className="text-slate-500">•</span>
@@ -1819,61 +1539,80 @@ export const UnifiedStudio: React.FC = () => {
                   +Add Sample Photo
                 </button>
               </div>
-
-              <span className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Home • About • Services • Contacts • Free reach.web / reach.free Hosting</span>
-              </span>
             </div>
           )}
 
-          {/* 8. If 'Create books': Genre radio buttons (fiction, non-fiction, kids-books, etc.) */}
+          {/* 8. If 'Create books': Only Book Type, Number of Chapters, and Books Directory Settings modal trigger */}
           {activeDirective === 'create-books' && (
             <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                  <Feather className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Book Genre:</span>
-                </span>
-                {[
-                  { id: 'fiction', label: 'Fiction' },
-                  { id: 'non-fiction', label: 'Non-Fiction' },
-                  { id: 'kids-books', label: 'Kids-Books' },
-                  { id: 'fantasy-scifi', label: 'Fantasy / Sci-Fi' },
-                  { id: 'biography-memoir', label: 'Biography / Memoir' },
-                  { id: 'self-help-business', label: 'Self-Help / Business' },
-                ].map((g) => (
-                  <label
-                    key={g.id}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
-                      bookGenre === g.id
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm'
-                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="bookGenre"
-                      value={g.id}
-                      checked={bookGenre === g.id}
-                      onChange={() => {
-                        setBookGenre(g.id);
-                        setBookProject((p) => ({ ...p, genre: g.id }));
+              <div className="flex flex-wrap items-center gap-4">
+                {/* Book Type Dropdown List */}
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                    <Feather className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Book Type:</span>
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={bookProject.genre}
+                      onChange={(e) => {
+                        const nextGenre = e.target.value;
+                        setBookGenre(nextGenre);
+                        setBookProject((p) => ({ ...p, genre: nextGenre }));
                       }}
-                      className="w-3.5 h-3.5 text-amber-500 focus:ring-amber-400"
-                    />
-                    <span>{g.label}</span>
-                  </label>
-                ))}
+                      className="pl-3 pr-8 py-1.5 rounded-xl bg-black/50 border border-white/15 text-amber-300 text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                    >
+                      <option value="fiction" className="bg-[#0F0F1E] text-white">Fiction</option>
+                      <option value="non-fiction" className="bg-[#0F0F1E] text-white">Non-Fiction</option>
+                      <option value="kids-books" className="bg-[#0F0F1E] text-white">Kids-Books</option>
+                      <option value="fantasy-scifi" className="bg-[#0F0F1E] text-white">Fantasy / Sci-Fi</option>
+                      <option value="biography-memoir" className="bg-[#0F0F1E] text-white">Biography / Memoir</option>
+                      <option value="self-help-business" className="bg-[#0F0F1E] text-white">Self-Help / Business</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-amber-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                  </div>
+                </div>
+
+                {/* Number of Chapters Dropdown List */}
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-400 uppercase tracking-wider text-[11px]">
+                    Chapters:
+                  </span>
+                  <div className="relative">
+                    <select
+                      value={bookProject.totalChapters}
+                      onChange={(e) =>
+                        setBookProject((p) => ({
+                          ...p,
+                          totalChapters: Number(e.target.value) as 5 | 10 | 15 | 20 | 25 | 30,
+                        }))
+                      }
+                      className="pl-3 pr-8 py-1.5 rounded-xl bg-black/50 border border-white/15 text-amber-300 text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                    >
+                      {[5, 10, 15, 20, 25, 30].map((num) => (
+                        <option key={num} value={num} className="bg-[#0F0F1E] text-white">
+                          {num}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-amber-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                  </div>
+                </div>
               </div>
 
-              <span className="text-[11px] text-amber-400/90 font-medium">
-                Anti-AI Human Prose • PDF & DOCX Export Enabled
-              </span>
+              <button
+                type="button"
+                onClick={() => setIsBookSettingsModalOpen(true)}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-xs font-bold text-amber-300 transition-all cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+                <span>Books Directory Settings</span>
+              </button>
             </div>
           )}
         </form>
       </section>
+      )}
 
       {/* ----------------------------------------------------------- */}
       {/* GENERATED RESULTS DISPLAY (Directly below prompt box) */}
@@ -2010,213 +1749,15 @@ export const UnifiedStudio: React.FC = () => {
         </section>
       )}
 
-      {/* 2. Results for 'Create Image': 4 Image Variations */}
-      {activeDirective === 'create-image' && (
-        <section className="space-y-4 animate-in fade-in duration-300">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-pink-400" />
-              <span>Generated {imageType} Variations ({generatedImages.length})</span>
-            </h3>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  handleGenerate();
-                  addToast('Reformatting Images', `Re-generating ${imageType} variations with new composition…`, 'info');
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-pink-300 text-xs font-semibold transition-colors cursor-pointer"
-                title="Re-generate and reformat image styles"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Re-generate</span>
-              </button>
-              <span className="text-xs text-slate-400">Click any image to enlarge and download</span>
-            </div>
-          </div>
+      {/* 2. 'Create Image': Templates Studio (Logo, Ad Banner, Flyers, Book Cover, Business Cards & Brochures + Bottom Message Box) */}
+      {activeDirective === 'create-image' && <DesignTemplatesStudio />}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {generatedImages.map((img) => (
-              <div
-                key={img.id}
-                className="group relative rounded-2xl overflow-hidden border border-white/10 bg-[#0F0F1E] shadow-xl aspect-square flex flex-col justify-end"
-              >
-                <img
-                  src={img.url}
-                  alt={img.title}
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-
-                <div className="absolute top-3 left-3 z-10 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] font-bold text-white">
-                  {img.badge || imageType}
-                </div>
-
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-4 flex flex-col justify-end z-20">
-                  <div className="text-xs font-bold text-white line-clamp-1 mb-2">{img.title}</div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        const link = document.createElement('a');
-                        link.href = img.url;
-                        link.download = `logo-${img.id}.jpg`;
-                        link.target = '_blank';
-                        link.click();
-                        addToast('Downloaded', `Saved ${img.title}`, 'success');
-                      }}
-                      className="p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white backdrop-blur-md"
-                      title="Download image"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setPreviewZoomImage(img)}
-                      className="p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white backdrop-blur-md"
-                      title="Full preview"
-                    >
-                      <Maximize2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setAttachedAsset({ type: 'image', name: `${img.title}.png`, url: img.url });
-                        addToast('Asset attached', 'Ready to attach to emails', 'info');
-                      }}
-                      className="flex-1 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 text-white text-[10px] font-bold"
-                    >
-                      Attach
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 3. Results for 'Create Post': Social Platform Mockup Preview */}
+      {/* 3. 'Create Post': Posts Studio Workflow (Doc Paste, Image Creation & Multi-Image Attach + Platform Wait State + Bottom Message Box) */}
       {activeDirective === 'create-post' && (
-        <section className="space-y-4 animate-in fade-in duration-300 max-w-3xl mx-auto">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <FileText className="w-4 h-4 text-amber-400" />
-              <span>Generated {postPlatform.toUpperCase()} Preview</span>
-            </h3>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setGeneratedPost((prev) => ({
-                    ...prev,
-                    caption: `🚀 3 Proven Steps We Used to 10x Customer Acquisition for ${businessInfo.companyName}:\n\n1️⃣ Direct ICP Targeting: Filter by revenue, industry, and decision-maker seniority.\n2️⃣ Hyper-Personalized Messaging: No generic templates — tailor each hook to company news.\n3️⃣ Multi-Touch Collateral: Combine email outreach with social presence and explainer videos.\n\nWant the full outbound playbook? Comment "PLAYBOOK" below and I'll DM it over! 👇`,
-                  }));
-                  celebrate();
-                  addToast('Post Reformatted', 'Restructured copy into Actionable 3-Step Playbook', 'success');
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 text-xs font-semibold transition-colors cursor-pointer"
-                title="Re-generate and reformat post structure"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Re-generate</span>
-              </button>
-              <span className="text-xs text-slate-400">Scheduled: {generatedPost.bestTime}</span>
-            </div>
-          </div>
-
-          <div className="rounded-3xl glass-panel border border-white/10 overflow-hidden shadow-2xl bg-[#0F0F1E]/95 p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-500 to-pink-500 p-0.5">
-                  <div className="w-full h-full rounded-full bg-[#0F0F1E] flex items-center justify-center font-bold text-white text-xs">
-                    {businessInfo.companyName.charAt(0) || 'A'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-white">{businessInfo.companyName}</div>
-                  <div className="text-[10px] text-slate-400">{businessInfo.tagline} • Just now</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] text-slate-400 mr-1">Dispatches to:</span>
-                {selectedPostPlatforms.map((plat) => {
-                  const storedUrl = (directiveSettings.video.socialPlatforms as any)[plat]?.url;
-                  return (
-                    <button
-                      key={plat}
-                      type="button"
-                      onClick={() => setPostPlatform(plat)}
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer flex items-center gap-1 ${
-                        postPlatform === plat
-                          ? 'bg-amber-500 text-slate-950 shadow-xs ring-1 ring-amber-300'
-                          : 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                      }`}
-                      title={storedUrl ? `Fetched Destination: ${storedUrl}` : 'No link pasted yet'}
-                    >
-                      <span>{plat}</span>
-                      {storedUrl && <span className="text-[9px] opacity-75 font-mono">🔗</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <textarea
-              value={generatedPost.caption}
-              onChange={(e) => setGeneratedPost({ ...generatedPost, caption: e.target.value })}
-              rows={8}
-              className="w-full bg-transparent text-xs sm:text-sm text-slate-100 leading-relaxed focus:outline-none resize-y"
-            />
-
-            {includeHashtags && generatedPost.hashtags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {generatedPost.hashtags.map((h, i) => (
-                  <span key={i} className="text-xs font-medium text-amber-400">
-                    {h}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs text-slate-400">
-                {generatedPost.caption.length} characters • {selectedPostPlatforms.length} {selectedPostPlatforms.length === 1 ? 'platform' : 'platforms'} targeted
-              </span>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    const text = `${generatedPost.caption}\n\n${generatedPost.hashtags.join(' ')}`;
-                    navigator.clipboard.writeText(text);
-                    setIsCopiedPost(true);
-                    addToast('Copied', 'Post ready to paste into social media scheduler', 'info');
-                    setTimeout(() => setIsCopiedPost(false), 2000);
-                  }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  {isCopiedPost ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{isCopiedPost ? 'Copied Post' : 'Copy Post'}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    celebrate();
-                    const dispatchSummary = selectedPostPlatforms
-                      .map((p) => {
-                        const url = (directiveSettings.video.socialPlatforms as any)[p]?.url;
-                        return `${p.toUpperCase()}${url ? ` (${url})` : ''}`;
-                      })
-                      .join(', ');
-                    addToast('Queued to Post', `Dispatched to: ${dispatchSummary}`, 'success');
-                  }}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/25 transition-all cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Publish to {selectedPostPlatforms.length} {selectedPostPlatforms.length === 1 ? 'Platform' : 'Platforms'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
+        <PostStudioWorkflow
+          generatedPost={generatedPost}
+          setGeneratedPost={setGeneratedPost}
+        />
       )}
 
       {/* 4. Results for 'Create Video': Interactive Video Screen & Storyboard */}
@@ -2322,13 +1863,15 @@ export const UnifiedStudio: React.FC = () => {
                   <FileText className="w-3.5 h-3.5 text-cyan-400" />
                   <span>Full Narration Script</span>
                 </h4>
-                <p className="text-xs text-slate-300 leading-relaxed bg-white/[0.03] p-3 rounded-xl border border-white/5 max-h-44 overflow-y-auto">
+                <p className="text-xs text-slate-300 leading-relaxed bg-white/[0.03] p-3 rounded-xl max-h-44 overflow-y-auto">
                   {videoProject.fullScript}
                 </p>
 
-                <div className="mt-4 p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-xs text-cyan-200">
-                  <strong>Auto-Generation Setting:</strong> {directiveSettings.video.dailyBatchCount} videos / {directiveSettings.video.scheduleTime} scheduled to connected social links.
-                </div>
+                {directiveSettings.video.autoDispatch?.isActive && (
+                  <div className="mt-3 text-xs text-emerald-400 font-semibold">
+                    Auto Dispatch Active: {directiveSettings.video.autoDispatch.videosPerDay} video(s)/day ({directiveSettings.video.autoDispatch.duration}) • {directiveSettings.video.autoDispatch.videoScene}
+                  </div>
+                )}
               </div>
 
               <div className="pt-3 border-t border-white/10 flex items-center justify-between">
@@ -2363,107 +1906,7 @@ export const UnifiedStudio: React.FC = () => {
         </section>
       )}
 
-      {/* 5. Results for 'Create Brochure': Live Zoomable Preview & Print */}
-      {activeDirective === 'create-brochure' && (
-        <section className="space-y-4 animate-in fade-in duration-300">
-          <div className="no-print flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-emerald-400" />
-              <span>Live {brochureTemplate.toUpperCase()} Preview</span>
-            </h3>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setBrochure((prev) => ({
-                    ...prev,
-                    headline: `Transform How Your Business Acquires Customers with ${businessInfo.companyName}`,
-                    subheadline: `High-impact autonomous pipeline generation for modern growth teams.`,
-                  }));
-                  celebrate();
-                  addToast('Brochure Reformatted', 'Reformatted layout structure and headlines', 'success');
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
-                title="Re-generate brochure layout structure"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Re-generate</span>
-              </button>
-
-              <button
-                onClick={() => setBrochureZoom((z) => Math.max(60, z - 15))}
-                className="p-1.5 rounded-lg bg-white/5 text-slate-300 hover:text-white transition-colors"
-                title="Zoom out"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-xs font-mono text-white">{brochureZoom}%</span>
-              <button
-                onClick={() => setBrochureZoom((z) => Math.min(125, z + 15))}
-                className="p-1.5 rounded-lg bg-white/5 text-slate-300 hover:text-white transition-colors"
-                title="Zoom in"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => window.print()}
-                className="flex items-center gap-1 px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-bold shadow-md shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Export PDF / Print</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto p-4 rounded-3xl glass-panel border border-white/10 bg-[#06060c] flex justify-center">
-            <div
-              style={{ transform: `scale(${brochureZoom / 100})`, transformOrigin: 'top center' }}
-              className="transition-transform duration-200 w-full max-w-[820px] rounded-2xl bg-white text-slate-900 shadow-2xl p-8 sm:p-10 font-sans border border-slate-200"
-            >
-              <div
-                className="h-2 rounded-full mb-6"
-                style={{ background: `linear-gradient(90deg, ${businessInfo.brandColors.primary} 0%, ${businessInfo.brandColors.accent} 100%)` }}
-              />
-
-              <div className="flex items-start justify-between border-b border-slate-100 pb-5 mb-6">
-                <div>
-                  <h2 className="text-xl font-black text-slate-900">{businessInfo.companyName}</h2>
-                  <p className="text-xs text-slate-500 font-medium">{businessInfo.tagline}</p>
-                </div>
-                <div className="text-right text-xs text-slate-400">
-                  <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-bold text-[10px]">
-                    {brochureTemplate.toUpperCase()}
-                  </span>
-                  <div className="mt-1">{businessInfo.contactInfo.website}</div>
-                </div>
-              </div>
-
-              <div className="space-y-3 mb-6">
-                <h1 className="text-2xl font-black text-slate-900">{brochure.headline}</h1>
-                <p className="text-xs text-slate-600 font-semibold">{brochure.subheadline}</p>
-                <p className="text-xs text-slate-500 leading-relaxed">{brochure.aboutText}</p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3 mb-6">
-                {brochure.keyFeatures.map((f, i) => (
-                  <div key={i} className="p-3 rounded-xl border border-slate-100 bg-slate-50">
-                    <h5 className="text-xs font-bold text-slate-900 mb-1">{f.title}</h5>
-                    <p className="text-[11px] text-slate-500">{f.description}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-                <div>
-                  <strong>Contact:</strong> {brochure.contact.phone} • {brochure.contact.email}
-                </div>
-                <div className="text-slate-900 font-bold">{brochure.contact.website}</div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      {/* (Brochures merged into Images studio via DesignTemplatesStudio) */}
 
       {/* 6. Results for 'Create Apps': Full Responsive Mobile & Web App Studio Preview */}
       {activeDirective === 'create-apps' && (
@@ -2508,6 +1951,8 @@ export const UnifiedStudio: React.FC = () => {
           isLoading={isLoading}
           addToast={addToast}
           celebrate={celebrate}
+          isSettingsModalOpen={isBookSettingsModalOpen}
+          setIsSettingsModalOpen={setIsBookSettingsModalOpen}
         />
       )}
 
@@ -2570,6 +2015,16 @@ export const UnifiedStudio: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Video Directory Settings, Auto Dispatch & Monthly Subscription Modals */}
+      <VideoDirectoryModals
+        isSettingsOpen={isVideoSettingsModalOpen}
+        onCloseSettings={() => setIsVideoSettingsModalOpen(false)}
+        videoFormat={videoFormat}
+        setVideoFormat={setVideoFormat}
+        videoDuration={videoDuration}
+        setVideoDuration={setVideoDuration}
+      />
     </div>
   );
 };

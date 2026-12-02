@@ -17,11 +17,8 @@ import {
   Feather,
   BookMarked,
   PlusCircle,
-  HelpCircle,
   Printer,
-  Image as ImageIcon,
   X,
-  SlidersHorizontal,
   Eye,
 } from 'lucide-react';
 import {
@@ -42,16 +39,18 @@ interface BookStudioWorkflowProps {
   isLoading: boolean;
   addToast: (title: string, description?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
   celebrate: () => void;
+  isSettingsModalOpen?: boolean;
+  setIsSettingsModalOpen?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 const IMAGE_TYPES: { id: BookImageType; label: string }[] = [
-  { id: 'cartoons', label: 'cartoons' },
-  { id: 'animals', label: 'animals' },
-  { id: 'futuristic', label: 'futuristic' },
-  { id: 'modern world', label: 'modern world' },
-  { id: 'fantasy & mythical', label: 'fantasy & mythical' },
-  { id: 'vintage watercolor', label: 'vintage watercolor' },
-  { id: 'cinematic photorealism', label: 'cinematic photorealism' },
+  { id: 'cinematic photorealism', label: 'Cinematic Photorealism' },
+  { id: 'modern world', label: 'Modern World' },
+  { id: 'cartoons', label: 'Cartoons' },
+  { id: 'animals', label: 'Animals' },
+  { id: 'futuristic', label: 'Futuristic' },
+  { id: 'fantasy & mythical', label: 'Fantasy & Mythical' },
+  { id: 'vintage watercolor', label: 'Vintage Watercolor' },
 ];
 
 export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
@@ -64,6 +63,8 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
   isLoading,
   addToast,
   celebrate,
+  isSettingsModalOpen: externalSettingsOpen,
+  setIsSettingsModalOpen: setExternalSettingsOpen,
 }) => {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedChapterId, setCopiedChapterId] = useState<number | null>(null);
@@ -74,7 +75,9 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
   const [generatingChapterId, setGeneratingChapterId] = useState<number | null>(null);
   const [regeneratingImageKey, setRegeneratingImageKey] = useState<string | null>(null);
   const [chapterInputs, setChapterInputs] = useState<Record<number, string>>({});
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [internalSettingsOpen, setInternalSettingsOpen] = useState(false);
+  const isSettingsModalOpen = externalSettingsOpen !== undefined ? externalSettingsOpen : internalSettingsOpen;
+  const setIsSettingsModalOpen = setExternalSettingsOpen || setInternalSettingsOpen;
   const [isManuscriptModalOpen, setIsManuscriptModalOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<ChapterImage | null>(null);
 
@@ -323,86 +326,63 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 flex items-center justify-center text-white shadow-md shadow-orange-500/20">
             <Feather className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-extrabold text-white">Reach - Your AI Agent Platform</h2>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 uppercase tracking-wider">
-                Book Studio
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">
-              Genre: <span className="text-amber-400 font-semibold capitalize">{bookProject.genre}</span> • Alignment:{' '}
-              <span className="text-cyan-400 font-semibold capitalize">{bookProject.alignment}</span> • Images:{' '}
-              <span className="text-emerald-400 font-semibold">
-                {bookProject.enableImageGeneration ? `${bookProject.imagesPerChapter}/chapter (${bookProject.imageType})` : 'Disabled'}
-              </span>
-            </p>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-extrabold text-white">Book Studio</h2>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 uppercase tracking-wider">
+              {bookProject.totalChapters} Chapters
+            </span>
           </div>
         </div>
 
-        {/* Action Controls & Step Navigation */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Books Creation Settings Button (Opens Settings Modal) */}
+        {/* Step navigation tabs */}
+        <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/10 text-xs font-semibold">
           <button
-            type="button"
-            onClick={() => setIsSettingsModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-bold text-amber-300 transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95"
-            title="Open Books Creation Settings Modal"
+            onClick={() => setBookProject((p) => ({ ...p, step: 'ideation' }))}
+            className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+              bookProject.step === 'ideation'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
-            <span>Books Creation Settings</span>
+            1. Concept
           </button>
-
-          {/* Step navigation tabs */}
-          <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/10 text-xs font-semibold">
-            <button
-              onClick={() => setBookProject((p) => ({ ...p, step: 'ideation' }))}
-              className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                bookProject.step === 'ideation'
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              1. Concept
-            </button>
-            <button
-              onClick={() => {
-                if (bookProject.briefContent) {
-                  setBookProject((p) => ({ ...p, step: 'layout' }));
-                } else {
-                  addToast('Generate Concept First', 'Generate the book concept in Step 1 before configuring layout.', 'info');
-                }
-              }}
-              className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                bookProject.step === 'layout'
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              2. Layout
-            </button>
-            <button
-              onClick={() => {
-                if (bookProject.chapters.length > 0) {
-                  setBookProject((p) => ({ ...p, step: 'chapters' }));
-                } else {
-                  addToast('Generate Layout First', 'Generate the chapters layout in Step 2 first.', 'info');
-                }
-              }}
-              className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                bookProject.step === 'chapters'
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              3. Drafting
-            </button>
-          </div>
+          <button
+            onClick={() => {
+              if (bookProject.briefContent) {
+                setBookProject((p) => ({ ...p, step: 'layout' }));
+              } else {
+                addToast('Generate Concept First', 'Generate the book concept in Step 1 before configuring layout.', 'info');
+              }
+            }}
+            className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+              bookProject.step === 'layout'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            2. Layout
+          </button>
+          <button
+            onClick={() => {
+              if (bookProject.chapters.length > 0) {
+                setBookProject((p) => ({ ...p, step: 'chapters' }));
+              } else {
+                addToast('Generate Layout First', 'Generate the chapters layout in Step 2 first.', 'info');
+              }
+            }}
+            className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+              bookProject.step === 'chapters'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            3. Drafting
+          </button>
         </div>
       </div>
 
       {/* ------------------------------------------------------------- */}
-      {/* BOOKS CREATION SETTINGS MODAL */}
+      {/* BOOKS DIRECTORY SETTINGS MODAL */}
       {/* ------------------------------------------------------------- */}
       <AnimatePresence>
         {isSettingsModalOpen && (
@@ -411,7 +391,7 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="relative max-w-xl w-full rounded-2xl glass-panel border border-amber-500/30 bg-[#0E0E1C] shadow-2xl p-6 space-y-6"
+              className="relative max-w-lg w-full rounded-2xl glass-panel border border-amber-500/30 bg-[#0E0E1C] shadow-2xl p-6 space-y-6"
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
@@ -419,12 +399,7 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                   <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center">
                     <Sliders className="w-4 h-4" />
                   </div>
-                  <div>
-                    <h3 className="text-base font-extrabold text-white">Books Creation Settings</h3>
-                    <p className="text-xs text-slate-400">
-                      Configure text alignment and in-chapter image generation.
-                    </p>
-                  </div>
+                  <h3 className="text-base font-extrabold text-white">Books Directory Settings</h3>
                 </div>
 
                 <button
@@ -436,148 +411,124 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                 </button>
               </div>
 
-              {/* 1. Alignment buttons removed from generation interface and put in books creation settings modal */}
+              {/* 1. Book Alignment Dropdown Menu */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-white block">
-                  Alignment:
+                  Book alignment:
                 </label>
                 <div className="relative">
                   <select
                     value={bookProject.alignment}
                     onChange={(e) => {
-                      const newAlign = e.target.value as TextAlignment;
-                      setBookProject((p) => ({ ...p, alignment: newAlign }));
-                      addToast('Alignment Updated', `Manuscript alignment set to ${newAlign}`, 'info');
+                      const nextAlign = e.target.value as TextAlignment;
+                      setBookProject((p) => ({ ...p, alignment: nextAlign }));
+                      addToast('Alignment Updated', `Manuscript alignment set to ${nextAlign}`, 'info');
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-white/[0.07] border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                    className="w-full py-2.5 px-4 pr-10 rounded-xl bg-white/[0.07] border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
                   >
-                    <option value="left" className="bg-slate-900 text-white">left</option>
-                    <option value="center" className="bg-slate-900 text-white">center</option>
-                    <option value="justify" className="bg-slate-900 text-white">justify</option>
-                    <option value="right" className="bg-slate-900 text-white">right</option>
+                    <option value="justify" className="bg-slate-900 text-white">Justify</option>
+                    <option value="left" className="bg-slate-900 text-white">Left</option>
+                    <option value="center" className="bg-slate-900 text-white">Center</option>
+                    <option value="right" className="bg-slate-900 text-white">Right</option>
                   </select>
                   <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                 </div>
               </div>
 
-              {/* 2. 'enable images generator' as radio option button */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-white block">
-                  Enable images generator:
-                </label>
-                <div className="flex items-center gap-4">
-                  <label
-                    onClick={() => {
-                      setBookProject((p) => ({ ...p, enableImageGeneration: true }));
-                      addToast('Images Enabled', `Activated image generation interface`, 'info');
-                    }}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition-all cursor-pointer ${
-                      bookProject.enableImageGeneration
-                        ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                        : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="enableImagesGenerator"
-                      checked={bookProject.enableImageGeneration}
-                      onChange={() => setBookProject((p) => ({ ...p, enableImageGeneration: true }))}
-                      className="accent-amber-500 cursor-pointer"
-                    />
-                    <span className="text-xs">Enabled</span>
-                  </label>
-
-                  <label
-                    onClick={() => {
-                      setBookProject((p) => ({ ...p, enableImageGeneration: false }));
-                      addToast('Images Disabled', 'Manuscript will generate text-only prose', 'info');
-                    }}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border transition-all cursor-pointer ${
-                      !bookProject.enableImageGeneration
-                        ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-                        : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="enableImagesGenerator"
-                      checked={!bookProject.enableImageGeneration}
-                      onChange={() => setBookProject((p) => ({ ...p, enableImageGeneration: false }))}
-                      className="accent-amber-500 cursor-pointer"
-                    />
-                    <span className="text-xs">Disabled</span>
-                  </label>
+              {/* 2. Add Image Generator (Enable/Disable buttons on top, Number & Type dropdowns on bottom) */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-white">Add Image Generator:</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookProject((p) => ({ ...p, enableImageGeneration: true }));
+                        addToast('Image Generator Enabled', 'Chapter image generation is now active.', 'info');
+                      }}
+                      className={`px-4 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        bookProject.enableImageGeneration
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-sm'
+                          : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      Enable
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookProject((p) => ({ ...p, enableImageGeneration: false }));
+                        addToast('Image Generator Disabled', 'Manuscript will generate text-only chapters.', 'info');
+                      }}
+                      className={`px-4 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        !bookProject.enableImageGeneration
+                          ? 'bg-rose-500 text-white border-rose-400 shadow-sm'
+                          : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      Disable
+                    </button>
+                  </div>
                 </div>
+
+                {/* Bottom activated section when enabled */}
+                {bookProject.enableImageGeneration && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="p-4 rounded-xl bg-white/[0.03] border border-amber-500/30 space-y-4"
+                  >
+                    {/* Select number of images per chapter: 1, 2, 3 ONLY in dropdown */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-amber-300 block">
+                        Select number of images per chapter:
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={[1, 2, 3].includes(Number(bookProject.imagesPerChapter)) ? bookProject.imagesPerChapter : 2}
+                          onChange={(e) => {
+                            const num = Number(e.target.value) as 1 | 2 | 3;
+                            setBookProject((p) => ({ ...p, imagesPerChapter: num }));
+                            addToast('Updated', `Set to ${num} image${num > 1 ? 's' : ''} per chapter`, 'info');
+                          }}
+                          className="w-full py-2.5 px-4 pr-10 rounded-xl bg-white/[0.07] border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                        >
+                          <option value={1} className="bg-slate-900 text-white">1</option>
+                          <option value={2} className="bg-slate-900 text-white">2</option>
+                          <option value={3} className="bg-slate-900 text-white">3</option>
+                        </select>
+                        <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Choose type of image in dropdown menu list */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-amber-300 block">
+                        Choose type of image:
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={bookProject.imageType}
+                          onChange={(e) => {
+                            const nextType = e.target.value as BookImageType;
+                            setBookProject((p) => ({ ...p, imageType: nextType }));
+                            addToast('Style Selected', nextType, 'info');
+                          }}
+                          className="w-full py-2.5 px-4 pr-10 rounded-xl bg-white/[0.07] border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                        >
+                          {IMAGE_TYPES.map((type) => (
+                            <option key={type.id} value={type.id} className="bg-slate-900 text-white">
+                              {type.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
               </div>
-
-              {/* 3. If enabled, activate the image generation short settings creation or generation interface page */}
-              {bookProject.enableImageGeneration && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="p-4 rounded-xl bg-white/[0.03] border border-amber-500/30 space-y-4"
-                >
-                  {/* Select number of images: drop menu of only numbers: 2, 5, 8, 10 */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-amber-300 block">
-                      Select number of images:
-                    </label>
-                    <div className="relative max-w-xs">
-                      <select
-                        value={bookProject.imagesPerChapter}
-                        onChange={(e) => {
-                          const num = Number(e.target.value) as 2 | 5 | 8 | 10;
-                          setBookProject((p) => ({ ...p, imagesPerChapter: num }));
-                          addToast('Updated', `Set to ${num} images per chapter`, 'info');
-                        }}
-                        className="w-full py-2 px-4 rounded-xl bg-white/[0.07] border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
-                      >
-                        <option value={2} className="bg-slate-900 text-white">2</option>
-                        <option value={5} className="bg-slate-900 text-white">5</option>
-                        <option value={8} className="bg-slate-900 text-white">8</option>
-                        <option value={10} className="bg-slate-900 text-white">10</option>
-                      </select>
-                      <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
-                  </div>
-
-                  {/* Choose type of images as optional radio buttons */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-amber-300 block">
-                      Choose type of images:
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {IMAGE_TYPES.map((type) => {
-                        const isSelected = bookProject.imageType === type.id;
-                        return (
-                          <label
-                            key={type.id}
-                            onClick={() => {
-                              setBookProject((p) => ({ ...p, imageType: type.id }));
-                              addToast('Style Selected', type.label, 'info');
-                            }}
-                            className={`flex items-center gap-2 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
-                              isSelected
-                                ? 'bg-amber-500/20 border-amber-400 text-white font-bold'
-                                : 'bg-white/[0.02] border-white/10 text-slate-300 hover:bg-white/[0.05]'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="bookImageType"
-                              checked={isSelected}
-                              onChange={() => setBookProject((p) => ({ ...p, imageType: type.id }))}
-                              className="accent-amber-500 cursor-pointer"
-                            />
-                            <span className="text-xs capitalize truncate">{type.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </motion.div>
-              )}
 
               {/* Modal Footer */}
               <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
@@ -585,7 +536,7 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                   type="button"
                   onClick={() => {
                     setIsSettingsModalOpen(false);
-                    addToast('Settings Saved', 'Applied book creation settings successfully', 'success');
+                    addToast('Settings Saved', 'Applied book directory settings successfully', 'success');
                   }}
                   className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-bold text-xs shadow-md shadow-orange-500/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
                 >
@@ -612,15 +563,6 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onGenerateConcept(bookProject.genre, bookProject.mainFocus)}
-                  disabled={isLoading}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  <span>Regenerate Content</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => handleCopyText(bookProject.briefContent, 'Book Concept Overview')}
                   className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
                   title="Copy Concept"
@@ -633,18 +575,14 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
             <div className="prose prose-invert max-w-none text-sm text-slate-200 leading-relaxed bg-white/[0.03] p-5 rounded-2xl border border-white/10 font-serif">
               {bookProject.briefContent || (
                 <div className="text-slate-400 italic font-sans py-4 text-center">
-                  Click "Generate" in the message box above to synthesize your initial book concept and narrative thesis.
+                  Enter a premise above and click Generate to start.
                 </div>
               )}
             </div>
 
-            {/* Satisfaction / Add Details / Continue Prompt */}
+            {/* Action Prompt */}
             {bookProject.briefContent && (
-              <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="text-xs text-slate-300 font-medium flex items-center gap-2">
-                  <HelpCircle className="w-4 h-4 text-amber-400" />
-                  <span>Is this concept enough, or would you like to add some more, or regenerate?</span>
-                </div>
+              <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-end gap-4">
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -722,15 +660,10 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
           {/* Suggested Book Titles & Subtitles (Individually copyable) */}
           <div className="p-6 rounded-2xl glass-panel border border-white/10 space-y-4">
             <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
-                  <span>Suggested Book Titles & Subtitles</span>
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Click "Select as Title" or copy individually to use in your book layout.
-                </p>
-              </div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                <span>Suggested Book Titles & Subtitles</span>
+              </h3>
               <span className="text-xs text-slate-500 font-mono">
                 {bookProject.suggestedTitles.length} options
               </span>
@@ -816,42 +749,13 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
             <div className="border-b border-white/10 pb-4">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Layers className="w-5 h-5 text-amber-400" />
-                <span>Configure Book Structure & Chapters</span>
+                <span>Configure Book Structure ({bookProject.totalChapters} Chapters)</span>
               </h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Select number of chapters, enter book title and subtitle, then generate layout.
-              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* Dropdown list for number of chapters: 5, 10, 15, 20, 25, 30 (clean numbers) */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-300 block">
-                  Select number of chapters:
-                </label>
-                <div className="relative">
-                  <select
-                    value={bookProject.totalChapters}
-                    onChange={(e) =>
-                      setBookProject((p) => ({
-                        ...p,
-                        totalChapters: Number(e.target.value) as 5 | 10 | 15 | 20 | 25 | 30,
-                      }))
-                    }
-                    className="w-full py-3 px-4 rounded-xl bg-white/[0.07] border border-white/15 text-white text-sm font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
-                  >
-                    {[5, 10, 15, 20, 25, 30].map((num) => (
-                      <option key={num} value={num} className="bg-slate-900 text-white">
-                        {num}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Book Title Input Box */}
-              <div className="space-y-2 md:col-span-2">
+              <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-300 block">
                   Book title:
                 </label>
@@ -865,7 +769,7 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
               </div>
 
               {/* Book Subtitle Input Box */}
-              <div className="space-y-2 md:col-span-3">
+              <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-300 block">
                   Book subtitle:
                 </label>
@@ -889,40 +793,27 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                 ← Back to Concept
               </button>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onGenerateLayout(
-                      bookProject.genre,
-                      bookProject.mainFocus,
-                      bookProject.selectedTitle,
-                      bookProject.selectedSubtitle,
-                      bookProject.totalChapters
-                    )
-                  }
-                  disabled={isLoading}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-600 to-rose-600 text-white text-xs font-bold shadow-lg shadow-orange-500/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                >
-                  {isLoading ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
-                  )}
-                  <span>Generate Book Layout</span>
-                </button>
-
-                {bookProject.chapters.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setBookProject((p) => ({ ...p, step: 'chapters' }))}
-                    className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold border border-white/20 cursor-pointer"
-                  >
-                    <span>Continue</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onGenerateLayout(
+                    bookProject.genre,
+                    bookProject.mainFocus,
+                    bookProject.selectedTitle,
+                    bookProject.selectedSubtitle,
+                    bookProject.totalChapters
+                  )
+                }
+                disabled={isLoading}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-600 to-rose-600 text-white text-xs font-bold shadow-lg shadow-orange-500/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              >
+                {isLoading ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
                 )}
-              </div>
+                <span>{bookProject.chapters.length > 0 ? 'Regenerate Book Layout' : 'Generate Book Layout'}</span>
+              </button>
             </div>
           </div>
 
@@ -930,46 +821,21 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
           {bookProject.chapters.length > 0 && (
             <div className="p-6 rounded-2xl glass-panel border border-white/10 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <BookMarked className="w-4 h-4 text-amber-400" />
-                    <span>
-                      Generated Chapters Layout ({bookProject.chapters.length} Chapters)
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Introductory contents synthesized according to the number of chapters entered.
-                  </p>
-                </div>
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <BookMarked className="w-4 h-4 text-amber-400" />
+                  <span>
+                    Generated Chapters Layout ({bookProject.chapters.length} Chapters)
+                  </span>
+                </h3>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onGenerateLayout(
-                        bookProject.genre,
-                        bookProject.mainFocus,
-                        bookProject.selectedTitle,
-                        bookProject.selectedSubtitle,
-                        bookProject.totalChapters
-                      )
-                    }
-                    disabled={isLoading}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                    <span>Regenerate</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setBookProject((p) => ({ ...p, step: 'chapters' }))}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition-all cursor-pointer shadow-md shadow-amber-500/20"
-                  >
-                    <span>Continue</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setBookProject((p) => ({ ...p, step: 'chapters' }))}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition-all cursor-pointer shadow-md shadow-amber-500/20"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               <div className="space-y-3">
@@ -1023,27 +889,12 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                 )}
               </div>
               <p className="text-xs text-slate-400">
-                {completedCount} of {totalCount} chapters generated ({progressPercent}%) • Alignment:{' '}
-                <span className="text-amber-400 font-semibold capitalize">{bookProject.alignment}</span> • Images:{' '}
-                <span className="text-emerald-400 font-semibold">
-                  {bookProject.enableImageGeneration ? `${bookProject.imagesPerChapter}/chapter` : 'Off'}
-                </span>
+                {completedCount} of {totalCount} chapters generated ({progressPercent}%)
               </p>
             </div>
 
-            {/* Top Right Master Actions: Settings Modal Trigger, View Full Manuscript, Copy All & Export As dropdown */}
+            {/* Top Right Master Actions: View Full Manuscript, Copy All & Export As dropdown */}
             <div className="flex flex-wrap items-center gap-2">
-              {/* Settings modal trigger */}
-              <button
-                type="button"
-                onClick={() => setIsSettingsModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer transition-colors"
-                title="Open Books Creation Settings"
-              >
-                <Sliders className="w-3.5 h-3.5 text-amber-400" />
-                <span>Settings</span>
-              </button>
-
               {/* View Full Formatted Manuscript button */}
               <button
                 type="button"
@@ -1231,24 +1082,9 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                   <div className="py-4">
                     {chapter.content ? (
                       <div className="p-6 sm:p-7 rounded-2xl bg-black/40 border border-white/10 text-slate-200 font-serif leading-relaxed space-y-6 shadow-inner">
-                        {/* Status banner with badges */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-sans border-b border-white/10 pb-3">
-                          <div className="flex items-center gap-3">
-                            <span className="text-amber-400 font-semibold">
-                              Word Count: {chapter.wordCount || chapter.content.split(/\s+/).length} words
-                            </span>
-                            <span className="text-cyan-400 font-mono capitalize">
-                              Aligned: {bookProject.alignment}
-                            </span>
-                            {chapterImages.length > 0 && (
-                              <span className="text-emerald-400 font-medium">
-                                • {chapterImages.length} Illustrations Placed
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-emerald-400 font-mono flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Prose Edited</span>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 font-sans border-b border-white/10 pb-3">
+                          <span className="text-amber-400 font-semibold">
+                            Word Count: {chapter.wordCount || chapter.content.split(/\s+/).length} words
                           </span>
                         </div>
 
@@ -1327,13 +1163,8 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                                       </div>
 
                                       {/* Caption in middle font, italic/serif style */}
-                                      <div className="space-y-1">
-                                        <div className="text-xs text-amber-200/90 font-serif italic text-center">
-                                          "{matchingImage.caption}"
-                                        </div>
-                                        <div className="text-[10px] text-slate-400 text-center font-mono">
-                                          Style: <span className="capitalize">{bookProject.imageType}</span> • Resolution: 1200x800 HD
-                                        </div>
+                                      <div className="text-xs text-amber-200/90 font-serif italic text-center">
+                                        "{matchingImage.caption}"
                                       </div>
                                     </div>
                                   )}
@@ -1348,9 +1179,6 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
                         <Feather className="w-6 h-6 text-slate-500 mx-auto" />
                         <div className="text-xs font-bold text-slate-400">
                           Chapter prose not generated yet.
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-serif">
-                          Click "Generate Content" above to craft prose with big bold headings, middle bold subtitles, and contextual illustrations.
                         </div>
                       </div>
                     )}
@@ -1396,14 +1224,9 @@ export const BookStudioWorkflow: React.FC<BookStudioWorkflowProps> = ({
             >
               {/* Header */}
               <div className="p-5 border-b border-white/10 flex items-center justify-between gap-4 bg-black/40">
-                <div>
-                  <h3 className="text-base font-extrabold text-white font-serif">
-                    {bookProject.selectedTitle || 'Untitled Book'} — Complete Formatted Manuscript
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    All generated chapters assembled with big bold titles, subtitles, and placed illustrations.
-                  </p>
-                </div>
+                <h3 className="text-base font-extrabold text-white font-serif">
+                  {bookProject.selectedTitle || 'Untitled Book'}
+                </h3>
 
                 <div className="flex items-center gap-2">
                   <button

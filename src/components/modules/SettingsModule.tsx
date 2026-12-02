@@ -30,13 +30,12 @@ import {
   Layers,
   MessageSquareCode,
   Bot,
-  AlignLeft,
-  AlignCenter,
-  AlignJustify,
-  AlignRight,
+  ChevronDown,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { GeneratorDirective, SettingsSectionId } from '../../types';
+import { GeneratorDirective, SettingsSectionId, SocialLinkEntry } from '../../types';
 import { downloadProjectZip } from '../../utils/zipDownloader';
 
 export const SettingsModule: React.FC = () => {
@@ -45,6 +44,8 @@ export const SettingsModule: React.FC = () => {
     setBusinessInfo,
     directiveSettings,
     setDirectiveSettings,
+    socialLinksList,
+    updateSocialLinksList,
     activeSettingsSection,
     setActiveSettingsSection,
     setActiveTab,
@@ -52,19 +53,20 @@ export const SettingsModule: React.FC = () => {
     celebrate,
   } = useApp();
 
-  const [activeSection, setActiveSection] = useState<SettingsSectionId>(
-    activeSettingsSection === 'general' || activeSettingsSection === 'my-activities'
+  const normalizeSection = (sec: SettingsSectionId): SettingsSectionId =>
+    sec === 'general' || sec === 'my-activities'
       ? 'create-video'
-      : (activeSettingsSection as SettingsSectionId)
+      : sec === 'create-brochure'
+      ? 'create-image'
+      : sec;
+
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>(
+    normalizeSection(activeSettingsSection as SettingsSectionId)
   );
 
   React.useEffect(() => {
     if (activeSettingsSection) {
-      setActiveSection(
-        activeSettingsSection === 'general' || activeSettingsSection === 'my-activities'
-          ? 'create-video'
-          : (activeSettingsSection as SettingsSectionId)
-      );
+      setActiveSection(normalizeSection(activeSettingsSection as SettingsSectionId));
     }
   }, [activeSettingsSection]);
 
@@ -99,33 +101,111 @@ export const SettingsModule: React.FC = () => {
   );
   const [brandInfo, setBrandInfo] = useState(businessInfo);
 
-  const handleSaveAll = (e?: React.FormEvent) => {
+  // Separate Social Links Management local draft state
+  const [localSocialLinks, setLocalSocialLinks] = useState<SocialLinkEntry[]>(socialLinksList);
+  const [isAddingSocial, setIsAddingSocial] = useState(false);
+  const [newSocialName, setNewSocialName] = useState('');
+  const [newSocialUrl, setNewSocialUrl] = useState('');
+
+  React.useEffect(() => {
+    setLocalSocialLinks(socialLinksList);
+  }, [socialLinksList]);
+
+  React.useEffect(() => {
+    setVideoSettings(directiveSettings.video);
+  }, [directiveSettings.video]);
+
+  const handleConfirmAddSocial = () => {
+    const cleanName = newSocialName.trim();
+    const cleanUrl = newSocialUrl.trim();
+    if (!cleanName) {
+      addToast('Platform Name Required', 'Please enter the name of the social media platform.', 'warning');
+      return;
+    }
+    const id =
+      cleanName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || `social-${Date.now()}`;
+    const uniqueId = localSocialLinks.some((item) => item.id === id) ? `${id}-${Date.now().toString(36)}` : id;
+    setLocalSocialLinks((prev) => [
+      ...prev,
+      { id: uniqueId, name: cleanName, url: cleanUrl, enabled: true, isCustom: true },
+    ]);
+    setNewSocialName('');
+    setNewSocialUrl('');
+    setIsAddingSocial(false);
+    addToast('Platform Added', `${cleanName} added to your social links list.`, 'info');
+  };
+
+  const handleSaveAll = (e?: React.FormEvent, shouldClose = false) => {
     if (e) e.preventDefault();
+    const syncedPlatforms: Record<string, { enabled: boolean; url: string }> = {
+      ...videoSettings.socialPlatforms,
+    };
+    localSocialLinks.forEach((item) => {
+      syncedPlatforms[item.id] = { enabled: item.enabled, url: item.url };
+    });
+
+    const baseAutoDispatch = directiveSettings.video.autoDispatch || {
+      trialStartedAt: new Date().toISOString(),
+      trialVideosGenerated: 0,
+      lastTrialVideoAt: null,
+      isSubscribed: false,
+      subscriptionPlanVideosPerDay: 1 as const,
+      subscriptionPrice: 2.8,
+      subscriptionStartedAt: null,
+      subscriptionExpiresAt: null,
+      isActive: false,
+      videoScene: 'Modern day world',
+      actionPrompt: '',
+      videosPerDay: 1 as const,
+      duration: '1min' as const,
+      timeFrame: 'daytime' as const,
+      selectedPlatforms: [] as string[],
+      paymentMethod: 'card' as const,
+    };
+
+    const mergedVideoSettings = {
+      ...directiveSettings.video,
+      ...videoSettings,
+      autoDispatch: {
+        ...baseAutoDispatch,
+        ...(videoSettings.autoDispatch || {}),
+      },
+      socialLinksList: localSocialLinks,
+      socialPlatforms: syncedPlatforms as typeof videoSettings.socialPlatforms,
+    };
+
     setDirectiveSettings({
       leads: leadsSettings,
       image: imageSettings,
       post: postSettings,
-      video: videoSettings,
+      video: mergedVideoSettings,
       brochure: brochureSettings,
       apps: appsSettings,
       websites: websitesSettings,
       books: booksSettings,
       chat: chatSettings,
     });
+    updateSocialLinksList(localSocialLinks);
     setBusinessInfo(brandInfo);
 
     setIsSaved(true);
     celebrate();
-    addToast('Settings Saved', 'All generator directive configurations updated!', 'success');
+    addToast('Settings Saved', 'All generator directive configurations & social links updated!', 'success');
     setTimeout(() => setIsSaved(false), 2500);
+    if (shouldClose) {
+      setActiveTab('studio');
+    }
   };
 
   const sections: { id: SettingsSectionId; label: string; icon: React.ElementType; badge?: string }[] = [
     { id: 'create-video', label: 'Videos', icon: Video },
+    { id: 'social-links', label: 'Social Links Management', icon: Share2 },
     { id: 'create-leads', label: 'Leads', icon: Compass },
-    { id: 'create-image', label: 'Images', icon: ImageIcon },
+    { id: 'create-image', label: 'Images & Print Templates', icon: ImageIcon },
     { id: 'create-post', label: 'Posts', icon: FileText },
-    { id: 'create-brochure', label: 'Brochures', icon: BookOpen },
     { id: 'create-apps', label: 'Apps', icon: Smartphone },
     { id: 'create-websites', label: 'Websites', icon: Globe },
     { id: 'create-books', label: 'Books', icon: BookMarked },
@@ -213,276 +293,350 @@ export const SettingsModule: React.FC = () => {
               <div className="border-b border-white/10 pb-4">
                 <h3 className="text-base font-extrabold text-white flex items-center gap-2">
                   <Video className="w-5 h-5 text-cyan-400" />
-                  <span>Video Generation Management & Auto-Dispatch</span>
+                  <span>Video directory settings</span>
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  Configure visual era style, auto-generation schedule, video batch quotas, and connected social media platform links.
+              </div>
+
+              {/* Instant Video Generation Dropdowns */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-cyan-400">
+                  Instant video generation
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-white">Video Type / Format</label>
+                    <div className="relative">
+                      <select
+                        value={videoSettings.instantFormat || 'Cinematic'}
+                        onChange={(e) => {
+                          const nextFmt = e.target.value;
+                          const curDur = videoSettings.instantDuration || '30s';
+                          const safeDur =
+                            nextFmt === 'Ads' && ['2min', '3min', '5min', '8min'].includes(curDur)
+                              ? '30s'
+                              : curDur;
+                          setVideoSettings({
+                            ...videoSettings,
+                            instantFormat: nextFmt,
+                            instantDuration: safeDur,
+                          });
+                        }}
+                        className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-cyan-400 appearance-none cursor-pointer"
+                      >
+                        <option value="Cinematic" className="bg-[#0F0F1E] text-white">Cinematic</option>
+                        <option value="Ads" className="bg-[#0F0F1E] text-white">Ads</option>
+                        <option value="Slideshow" className="bg-[#0F0F1E] text-white">Slideshow</option>
+                        <option value="Schematic" className="bg-[#0F0F1E] text-white">Schematic</option>
+                        <option value="Explainer" className="bg-[#0F0F1E] text-white">Explainer</option>
+                        <option value="Product Demo" className="bg-[#0F0F1E] text-white">Product Demo</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-cyan-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-white">Video Duration</label>
+                    <div className="relative">
+                      <select
+                        value={videoSettings.instantDuration || '30s'}
+                        onChange={(e) =>
+                          setVideoSettings({
+                            ...videoSettings,
+                            instantDuration: e.target.value as '15s' | '30s' | '1min' | '2min' | '3min' | '5min' | '8min',
+                          })
+                        }
+                        className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-cyan-400 appearance-none cursor-pointer"
+                      >
+                        <option value="15s" className="bg-[#0F0F1E] text-white">15s</option>
+                        <option value="30s" className="bg-[#0F0F1E] text-white">30s</option>
+                        <option value="1min" className="bg-[#0F0F1E] text-white">1 min</option>
+                        {(videoSettings.instantFormat || 'Cinematic') !== 'Ads' && (
+                          <>
+                            <option value="2min" className="bg-[#0F0F1E] text-white">2 min</option>
+                            <option value="3min" className="bg-[#0F0F1E] text-white">3 min</option>
+                            <option value="5min" className="bg-[#0F0F1E] text-white">5 min</option>
+                            <option value="8min" className="bg-[#0F0F1E] text-white">8 min</option>
+                          </>
+                        )}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-cyan-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-white/10" />
+
+              {/* Auto Video Dispatch Preferences */}
+              <div className="space-y-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-extrabold text-white">
+                    Auto Video Dispatch
+                  </h4>
+                  <span className="font-bold text-cyan-300">
+                    {videoSettings.autoDispatch?.isSubscribed
+                      ? 'Subscribed'
+                      : 'Not Subscribed'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="block font-bold text-white">Video Scene</label>
+                    <div className="relative">
+                      <select
+                        value={videoSettings.autoDispatch?.videoScene || 'Modern day world'}
+                        onChange={(e) =>
+                          setVideoSettings({
+                            ...videoSettings,
+                            visualEra: e.target.value as any,
+                            autoDispatch: {
+                              ...videoSettings.autoDispatch!,
+                              videoScene: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-cyan-400 appearance-none cursor-pointer"
+                      >
+                        <option value="Modern day world" className="bg-[#0F0F1E] text-white">Modern day world</option>
+                        <option value="Ancient world" className="bg-[#0F0F1E] text-white">Ancient world</option>
+                        <option value="Fictions and futuristic" className="bg-[#0F0F1E] text-white">Fictions and futuristic</option>
+                        <option value="Cartoons animations" className="bg-[#0F0F1E] text-white">Cartoons animations</option>
+                        <option value="Documentary & History" className="bg-[#0F0F1E] text-white">Documentary &amp; History</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-cyan-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-white">Number of Videos</label>
+                    <div className="relative">
+                      <select
+                        value={videoSettings.autoDispatch?.videosPerDay || 1}
+                        onChange={(e) => {
+                          const count = Number(e.target.value) as 1 | 2 | 4 | 6;
+                          setVideoSettings({
+                            ...videoSettings,
+                            dailyBatchCount: count,
+                            autoDispatch: {
+                              ...videoSettings.autoDispatch!,
+                              videosPerDay: count,
+                            },
+                          });
+                        }}
+                        className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-cyan-400 appearance-none cursor-pointer"
+                      >
+                        <option value={1} className="bg-[#0F0F1E] text-white">1 video</option>
+                        <option value={2} className="bg-[#0F0F1E] text-white">2 videos</option>
+                        <option value={4} className="bg-[#0F0F1E] text-white">4 videos</option>
+                        <option value={6} className="bg-[#0F0F1E] text-white">6 videos</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-cyan-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-white">Video Duration</label>
+                    <div className="relative">
+                      <select
+                        value={videoSettings.autoDispatch?.duration || '1min'}
+                        onChange={(e) =>
+                          setVideoSettings({
+                            ...videoSettings,
+                            autoDispatch: {
+                              ...videoSettings.autoDispatch!,
+                              duration: e.target.value as '1min' | '2min' | '4min' | '8min',
+                            },
+                          })
+                        }
+                        className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-cyan-400 appearance-none cursor-pointer"
+                      >
+                        <option value="1min" className="bg-[#0F0F1E] text-white">1 min</option>
+                        <option value="2min" className="bg-[#0F0F1E] text-white">2 min</option>
+                        <option value="4min" className="bg-[#0F0F1E] text-white">4 min</option>
+                        <option value="8min" className="bg-[#0F0F1E] text-white">8 min</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-cyan-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="block font-bold text-white">Time Frame</label>
+                    <div className="relative max-w-xs">
+                      <select
+                        value={videoSettings.autoDispatch?.timeFrame || 'daytime'}
+                        onChange={(e) =>
+                          setVideoSettings({
+                            ...videoSettings,
+                            autoDispatch: {
+                              ...videoSettings.autoDispatch!,
+                              timeFrame: e.target.value as 'daytime' | 'mid-night' | 'both',
+                            },
+                          })
+                        }
+                        className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-cyan-400 appearance-none cursor-pointer"
+                      >
+                        <option value="daytime" className="bg-[#0F0F1E] text-white">Daytime</option>
+                        <option value="mid-night" className="bg-[#0F0F1E] text-white">(Mid)-Night</option>
+                        <option value="both" className="bg-[#0F0F1E] text-white">Both (Day/Night)</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-cyan-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean link to separated Social Links Management */}
+              <div className="flex flex-wrap items-center justify-end pt-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('social-links')}
+                  className="text-cyan-400 hover:text-cyan-300 font-bold cursor-pointer"
+                >
+                  Open Social Links Management →
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* 1B. SOCIAL LINKS MANAGEMENT (Separated from Video Settings) */}
+          {/* ========================================================= */}
+          {activeSection === 'social-links' && (
+            <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="pb-2">
+                <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                  <Share2 className="w-5 h-5 text-cyan-400" />
+                  <span>Social Links Management</span>
+                </h3>
+                <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                  Manage your brand social media destination links here once. These links are shared across all directories that need social links for auto-dispatch or direct publishing.
                 </p>
               </div>
 
-              {/* Visual Era Style Radio Options (Ancient, 20th century, Modern world, Cartoons, etc.) */}
+              {/* List of Popular & Added Social Media Platform Input Boxes */}
               <div className="space-y-3">
-                <label className="block text-xs font-bold text-white uppercase tracking-wider">
-                  Visual Era & Artistic Style (Radio Options):
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {[
-                    { id: 'Ancient style', label: 'Ancient style', desc: 'Mythological, classical stone & epic cinematic lighting' },
-                    { id: '20th century', label: '20th century style', desc: 'Vintage film grain, retro commercial aesthetic' },
-                    { id: 'Modern world', label: 'Modern world style', desc: 'Contemporary crisp 4K corporate & lifestyle' },
-                    { id: 'Cartoons', label: 'Cartoons / Animation style', desc: 'Vibrant animated stylized characters & vector motion' },
-                    { id: 'Cyberpunk', label: 'Cyberpunk / Futuristic', desc: 'Neon holograms, volumetric lighting & synthwave' },
-                  ].map((era) => (
-                    <label
-                      key={era.id}
-                      className={`p-3 rounded-2xl border flex items-start gap-3 cursor-pointer transition-all ${
-                        videoSettings.visualEra === era.id
-                          ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-sm ring-1 ring-cyan-400/50'
-                          : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06]'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="visualEra"
-                        value={era.id}
-                        checked={videoSettings.visualEra === era.id}
-                        onChange={() => setVideoSettings({ ...videoSettings, visualEra: era.id as any })}
-                        className="mt-0.5 w-4 h-4 text-cyan-500 focus:ring-cyan-400"
-                      />
-                      <div>
-                        <div className="text-xs font-bold">{era.label}</div>
-                        <div className="text-[11px] text-slate-400">{era.desc}</div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Auto Generation & Daily Count (1 to 8 radio options) & Day/Night Schedule */}
-              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-4">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={videoSettings.autoGenerateEnabled}
-                    onChange={(e) =>
-                      setVideoSettings({ ...videoSettings, autoGenerateEnabled: e.target.checked })
-                    }
-                    className="w-5 h-5 rounded text-cyan-500 focus:ring-cyan-400"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-white block">
-                      Enable Video Auto-Generation & Social Media Dispatch
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      Automatically generate video batches and send to your social media platform links.
-                    </span>
-                  </div>
-                </label>
-
-                {/* Number of videos to be generated: Radio options 1 to 8 */}
-                <div className="pt-2 border-t border-white/10">
-                  <span className="block text-xs font-bold text-slate-300 mb-2">
-                    Number of Videos to be Generated (1 to 8 Radio Options):
-                  </span>
-                  <div className="flex flex-wrap gap-2.5">
-                    {([1, 2, 3, 4, 5, 6, 7, 8] as const).map((count) => (
-                      <label
-                        key={count}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                          videoSettings.dailyBatchCount === count
-                            ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-sm'
-                            : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="dailyBatchCount"
-                          value={count}
-                          checked={videoSettings.dailyBatchCount === count}
-                          onChange={() =>
-                            setVideoSettings({ ...videoSettings, dailyBatchCount: count })
-                          }
-                          className="hidden"
-                        />
-                        <span>{count} {count === 1 ? 'video' : 'videos'}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Generation schedule: Day / Night radio options */}
-                <div className="pt-2 border-t border-white/10">
-                  <span className="block text-xs font-bold text-slate-300 mb-2">
-                    Generation Schedule Time:
-                  </span>
-                  <div className="flex items-center gap-4 text-xs font-semibold">
-                    {(['Day', 'Night', 'Both (24/7)'] as const).map((time) => (
-                      <label key={time} className="flex items-center gap-2 cursor-pointer text-slate-200">
-                        <input
-                          type="radio"
-                          name="scheduleTime"
-                          value={time}
-                          checked={videoSettings.scheduleTime === time}
-                          onChange={() =>
-                            setVideoSettings({ ...videoSettings, scheduleTime: time })
-                          }
-                          className="w-4 h-4 text-cyan-500 focus:ring-cyan-400"
-                        />
-                        <span>{time}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Social Media Links Checklist with Destination Input Boxes (As requested) */}
-              <div className="space-y-3">
-                <div>
-                  <span className="block text-xs font-bold text-white uppercase tracking-wider">
-                    Social Media Destination Links (Checklist Enabling Style):
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    Enable the platforms where generated videos will be automatically dispatched, and paste your channel/profile links below:
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  {[
-                    { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourbrand' },
-                    { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourbrand' },
-                    { key: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@yourbrand' },
-                    { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@yourbrand' },
-                    { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/company/yourbrand' },
-                    { key: 'twitter', label: 'X (Twitter)', placeholder: 'https://x.com/yourbrand' },
-                  ].map((p) => {
-                    const platformState = (videoSettings.socialPlatforms as any)[p.key];
-
-                    return (
-                      <div
-                        key={p.key}
-                        className={`p-3 rounded-2xl border transition-all ${
-                          platformState.enabled
-                            ? 'bg-white/[0.05] border-cyan-500/40'
-                            : 'bg-white/[0.02] border-white/5 opacity-60'
-                        }`}
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                          <label className="flex items-center gap-2.5 cursor-pointer shrink-0 w-32">
-                            <input
-                              type="checkbox"
-                              checked={platformState.enabled}
-                              onChange={(e) =>
-                                setVideoSettings({
-                                  ...videoSettings,
-                                  socialPlatforms: {
-                                    ...videoSettings.socialPlatforms,
-                                    [p.key]: {
-                                      ...platformState,
-                                      enabled: e.target.checked,
-                                    },
-                                  },
-                                })
-                              }
-                              className="w-4 h-4 rounded text-cyan-500 focus:ring-cyan-400"
-                            />
-                            <span className="text-xs font-bold text-white">{p.label}</span>
-                          </label>
-
-                          <div className="relative flex-1">
-                            <Link className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                            <input
-                              type="text"
-                              disabled={!platformState.enabled}
-                              value={platformState.url}
-                              onChange={(e) =>
-                                setVideoSettings({
-                                  ...videoSettings,
-                                  socialPlatforms: {
-                                    ...videoSettings.socialPlatforms,
-                                    [p.key]: {
-                                      ...platformState,
-                                      url: e.target.value,
-                                    },
-                                  },
-                                })
-                              }
-                              placeholder={p.placeholder}
-                              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-black/40 border border-white/10 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-400 disabled:opacity-50"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Cloud Background Auto-Generation Activation Card with prominent 'Enable' Button */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-cyan-950/50 via-indigo-950/50 to-purple-950/50 border border-cyan-500/40 space-y-4 shadow-xl">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Zap className="w-5 h-5 text-cyan-400 animate-pulse" />
-                      <h4 className="text-sm font-extrabold text-white">
-                        24/7 Cloud Background Auto-Generation
-                      </h4>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
-                        {videoSettings.autoGenerateEnabled ? 'Active in Cloud' : 'Ready to Enable'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                      Enables the autonomous server-side cloud runner to generate <strong className="text-cyan-300">{videoSettings.dailyBatchCount} {videoSettings.visualEra}</strong> videos during <strong className="text-cyan-300">{videoSettings.scheduleTime}</strong> and auto-dispatch to your active social channels — <strong>even when your phone, computer, or gadget is completely powered off</strong>.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const newEnabled = !videoSettings.autoGenerateEnabled;
-                      setVideoSettings({ ...videoSettings, autoGenerateEnabled: newEnabled });
-                      try {
-                        await fetch('/api/video-automation/toggle', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            enabled: newEnabled,
-                            visualEra: videoSettings.visualEra,
-                            dailyBatchCount: videoSettings.dailyBatchCount,
-                            scheduleTime: videoSettings.scheduleTime,
-                          }),
-                        });
-                      } catch (e) {
-                        // ignore
-                      }
-                      if (newEnabled) {
-                        celebrate();
-                        addToast(
-                          '24/7 Auto-Generation Enabled!',
-                          `Reach will auto-generate ${videoSettings.dailyBatchCount} videos daily even when your device is off.`,
-                          'success'
-                        );
-                      } else {
-                        addToast('Auto-Generation Paused', 'Paused background worker', 'info');
-                      }
-                    }}
-                    className={`shrink-0 px-6 py-3 rounded-2xl text-xs font-extrabold shadow-lg transition-all cursor-pointer flex items-center gap-2 ${
-                      videoSettings.autoGenerateEnabled
-                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-emerald-500/30 hover:brightness-110'
-                        : 'bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-600 text-white shadow-cyan-500/40 hover:scale-105 active:scale-95'
-                    }`}
+                {localSocialLinks.map((platform) => (
+                  <div
+                    key={platform.id}
+                    className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 py-1"
                   >
-                    <Sparkles className="w-4 h-4" />
-                    <span>{videoSettings.autoGenerateEnabled ? '✓ Enabled (Running in Cloud)' : 'Enable'}</span>
-                  </button>
-                </div>
+                    <label className="flex items-center gap-2.5 cursor-pointer shrink-0 w-40">
+                      <input
+                        type="checkbox"
+                        checked={platform.enabled}
+                        onChange={(e) =>
+                          setLocalSocialLinks((prev) =>
+                            prev.map((item) =>
+                              item.id === platform.id ? { ...item, enabled: e.target.checked } : item
+                            )
+                          )
+                        }
+                        className="w-4 h-4 rounded text-cyan-500 focus:ring-cyan-400"
+                      />
+                      <span className="text-xs font-bold text-white truncate">{platform.name}</span>
+                    </label>
 
-                <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between text-[11px] text-slate-400 gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                    <span>Server Daemon: <strong>Active (24/7 Cloud Background Run)</strong></span>
+                    <div className="relative flex-1 flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Link className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                        <input
+                          type="text"
+                          value={platform.url}
+                          onChange={(e) =>
+                            setLocalSocialLinks((prev) =>
+                              prev.map((item) =>
+                                item.id === platform.id ? { ...item, url: e.target.value } : item
+                              )
+                            )
+                          }
+                          placeholder={`Paste your ${platform.name} link (https://...)`}
+                          className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/40 border border-white/10 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+
+                      {platform.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLocalSocialLinks((prev) => prev.filter((item) => item.id !== platform.id))
+                          }
+                          className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-white/5 transition-colors cursor-pointer"
+                          title={`Remove ${platform.name}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div>Next Scheduled Batch: <strong className="text-slate-200">In ~3.5 hours</strong></div>
-                </div>
+                ))}
+              </div>
+
+              {/* Add Social Media Section */}
+              <div className="pt-2 space-y-3">
+                {isAddingSocial ? (
+                  <div className="space-y-3 pt-2 animate-in fade-in duration-150">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-300 block">
+                          Name of social media platform
+                        </label>
+                        <input
+                          type="text"
+                          value={newSocialName}
+                          onChange={(e) => setNewSocialName(e.target.value)}
+                          placeholder="e.g. Threads, Pinterest, Snapchat"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-300 block">
+                          Type or paste the link
+                        </label>
+                        <input
+                          type="text"
+                          value={newSocialUrl}
+                          onChange={(e) => setNewSocialUrl(e.target.value)}
+                          placeholder="https://threads.net/@yourbrand"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAddingSocial(false);
+                          setNewSocialName('');
+                          setNewSocialUrl('');
+                        }}
+                        className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleConfirmAddSocial}
+                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white text-xs font-bold shadow-md shadow-cyan-500/20 cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingSocial(true)}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-cyan-300 font-bold text-xs transition-all cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add social media</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -551,17 +705,17 @@ export const SettingsModule: React.FC = () => {
           )}
 
           {/* ========================================================= */}
-          {/* 3. CREATE IMAGE SETTINGS */}
+          {/* 3. CREATE IMAGE & PRINT TEMPLATES SETTINGS (Includes Brochures) */}
           {/* ========================================================= */}
           {activeSection === 'create-image' && (
             <div className="space-y-5 animate-in fade-in duration-200">
               <div className="border-b border-white/10 pb-4">
                 <h3 className="text-base font-extrabold text-white flex items-center gap-2">
                   <ImageIcon className="w-5 h-5 text-pink-400" />
-                  <span>Create Image Studio Preferences</span>
+                  <span>Images, Print Templates &amp; Brochure Preferences</span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Set default aspect ratios, logo creation presets, and high-res rendering options.
+                  Configure logo, banner, flyer, business card, book cover, and brochure export defaults.
                 </p>
               </div>
 
@@ -586,6 +740,26 @@ export const SettingsModule: React.FC = () => {
                   </div>
                 </div>
 
+                <div>
+                  <span className="block font-bold text-slate-300 mb-2">Default Brochure Fold Style:</span>
+                  <div className="flex flex-wrap gap-2">
+                    {['tri-fold', 'bi-fold', 'flyer', 'poster'].map((tmpl) => (
+                      <button
+                        key={tmpl}
+                        type="button"
+                        onClick={() => setBrochureSettings({ ...brochureSettings, defaultTemplate: tmpl as any })}
+                        className={`px-3 py-1.5 rounded-xl border font-bold uppercase ${
+                          brochureSettings.defaultTemplate === tmpl
+                            ? 'bg-emerald-600 text-white border-emerald-400'
+                            : 'bg-white/5 border-white/10 text-slate-300'
+                        }`}
+                      >
+                        {tmpl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2">
                   <label className="flex items-center gap-2.5 cursor-pointer">
                     <input
@@ -595,6 +769,15 @@ export const SettingsModule: React.FC = () => {
                       className="w-4 h-4 rounded text-pink-600"
                     />
                     <span className="text-slate-200 font-semibold">Enable AI 4K Upscale enhancement on all generated assets</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={brochureSettings.includeQrCode}
+                      onChange={(e) => setBrochureSettings({ ...brochureSettings, includeQrCode: e.target.checked })}
+                      className="w-4 h-4 rounded text-emerald-600"
+                    />
+                    <span className="text-slate-200 font-semibold">Include auto-generated website QR code on brochures</span>
                   </label>
                 </div>
               </div>
@@ -653,134 +836,24 @@ export const SettingsModule: React.FC = () => {
                   </label>
                 </div>
 
-                {/* Synced Social Media Links (Shared across Video and Post) */}
-                <div className="space-y-3 pt-3 border-t border-white/10">
-                  <div>
-                    <span className="block text-xs font-bold text-white uppercase tracking-wider">
-                      Social Media Channels (Shared with Video Auto-Gen):
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      Destination links pasted here or in Video Auto-Gen are shared across all post creation and video generation tools:
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {[
-                      { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourbrand' },
-                      { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourbrand' },
-                      { key: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@yourbrand' },
-                      { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@yourbrand' },
-                      { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/company/yourbrand' },
-                      { key: 'twitter', label: 'X (Twitter)', placeholder: 'https://x.com/yourbrand' },
-                    ].map((p) => {
-                      const platformState = (videoSettings.socialPlatforms as any)[p.key];
-                      return (
-                        <div
-                          key={p.key}
-                          className={`p-2.5 rounded-xl border transition-all ${
-                            platformState?.enabled ? 'bg-white/[0.04] border-amber-500/30' : 'bg-white/[0.01] border-white/5 opacity-60'
-                          }`}
-                        >
-                          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                            <label className="flex items-center gap-2 cursor-pointer w-28 shrink-0">
-                              <input
-                                type="checkbox"
-                                checked={platformState?.enabled}
-                                onChange={(e) =>
-                                  setVideoSettings({
-                                    ...videoSettings,
-                                    socialPlatforms: {
-                                      ...videoSettings.socialPlatforms,
-                                      [p.key]: {
-                                        ...platformState,
-                                        enabled: e.target.checked,
-                                      },
-                                    },
-                                  })
-                                }
-                                className="w-3.5 h-3.5 rounded text-amber-500"
-                              />
-                              <span className="text-xs font-bold text-white">{p.label}</span>
-                            </label>
-
-                            <input
-                              type="text"
-                              value={platformState?.url || ''}
-                              onChange={(e) =>
-                                setVideoSettings({
-                                  ...videoSettings,
-                                  socialPlatforms: {
-                                    ...videoSettings.socialPlatforms,
-                                    [p.key]: {
-                                      ...platformState,
-                                      url: e.target.value,
-                                    },
-                                  },
-                                })
-                              }
-                              placeholder={p.placeholder}
-                              className="flex-1 px-2.5 py-1 rounded-lg bg-black/40 border border-white/10 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-amber-400 font-mono"
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                {/* Link to Centralized Social Links Management */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10 text-xs">
+                  <span className="text-slate-400">
+                    Destination social media links are shared from <strong className="text-white">Social Links Management</strong>.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('social-links')}
+                    className="text-amber-400 hover:text-amber-300 font-bold cursor-pointer"
+                  >
+                    Manage Social Links →
+                  </button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* ========================================================= */}
-          {/* 5. CREATE BROCHURE SETTINGS */}
-          {/* ========================================================= */}
-          {activeSection === 'create-brochure' && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="border-b border-white/10 pb-4">
-                <h3 className="text-base font-extrabold text-white flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-emerald-400" />
-                  <span>Create Brochure & Print Preferences</span>
-                </h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  Configure default brochure folding templates, QR codes, and brand colors.
-                </p>
-              </div>
-
-              <div className="space-y-4 text-xs">
-                <div>
-                  <span className="block font-bold text-slate-300 mb-2">Default Brochure Template:</span>
-                  <div className="flex flex-wrap gap-2">
-                    {['tri-fold', 'bi-fold', 'flyer', 'poster'].map((tmpl) => (
-                      <button
-                        key={tmpl}
-                        type="button"
-                        onClick={() => setBrochureSettings({ ...brochureSettings, defaultTemplate: tmpl as any })}
-                        className={`px-3 py-1.5 rounded-xl border font-bold uppercase ${
-                          brochureSettings.defaultTemplate === tmpl
-                            ? 'bg-emerald-600 text-white border-emerald-400'
-                            : 'bg-white/5 border-white/10 text-slate-300'
-                        }`}
-                      >
-                        {tmpl}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2">
-                  <label className="flex items-center gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={brochureSettings.includeQrCode}
-                      onChange={(e) => setBrochureSettings({ ...brochureSettings, includeQrCode: e.target.checked })}
-                      className="w-4 h-4 rounded text-emerald-600"
-                    />
-                    <span className="text-slate-200 font-semibold">Include auto-generated website QR code on brochures</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* (Brochures settings merged into Images & Print Templates above) */}
 
           {/* ========================================================= */}
           {/* 6. CREATE APPS SETTINGS (Deployment & Source Code) */}
@@ -1012,135 +1085,141 @@ export const SettingsModule: React.FC = () => {
                 </p>
               </div>
 
-              {/* Default Genre Options */}
-              <div className="space-y-3">
-                <span className="block text-xs font-bold text-white uppercase tracking-wider">
-                  Default Book Genre:
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                  {[
-                    { id: 'non-fiction', label: 'Non-Fiction / Business' },
-                    { id: 'fiction', label: 'Literary Fiction' },
-                    { id: 'kids-books', label: "Children's Book" },
-                    { id: 'fantasy-scifi', label: 'Fantasy & Sci-Fi' },
-                    { id: 'biography-memoir', label: 'Biography & Memoir' },
-                    { id: 'self-help-business', label: 'Self-Help & Growth' },
-                  ].map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => setBooksSettings({ ...booksSettings, defaultGenre: g.id })}
-                      className={`p-2.5 rounded-xl border text-left font-semibold transition-all ${
-                        booksSettings.defaultGenre === g.id
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-sm'
-                          : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06]'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
+              {/* Default Book Format Type (Dropdown List) */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-white uppercase tracking-wider">
+                  Default Book Format Type:
+                </label>
+                <div className="relative max-w-md">
+                  <select
+                    value={booksSettings.defaultGenre}
+                    onChange={(e) => setBooksSettings({ ...booksSettings, defaultGenre: e.target.value })}
+                    className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                  >
+                    <option value="fiction" className="bg-[#0F0F1E] text-white">Fiction</option>
+                    <option value="non-fiction" className="bg-[#0F0F1E] text-white">Non-Fiction / Business</option>
+                    <option value="kids-books" className="bg-[#0F0F1E] text-white">Kids-Books (Children's Book)</option>
+                    <option value="fantasy-scifi" className="bg-[#0F0F1E] text-white">Fantasy &amp; Sci-Fi</option>
+                    <option value="biography-memoir" className="bg-[#0F0F1E] text-white">Biography &amp; Memoir</option>
+                    <option value="self-help-business" className="bg-[#0F0F1E] text-white">Self-Help &amp; Business</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-amber-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
                 </div>
               </div>
 
               {/* Text Alignment & Illustrations Count Controls */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                {/* Text Alignment */}
+                {/* Text Alignment Dropdown */}
                 <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
-                  <span className="block font-bold text-white uppercase tracking-wider text-[11px]">
-                    Manuscript Text Alignment
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {[
-                      { id: 'justify', label: 'Justify', icon: AlignJustify },
-                      { id: 'left', label: 'Left', icon: AlignLeft },
-                      { id: 'center', label: 'Center', icon: AlignCenter },
-                      { id: 'right', label: 'Right', icon: AlignRight },
-                    ].map((align) => {
-                      const Icon = align.icon;
-                      return (
-                        <button
-                          key={align.id}
-                          type="button"
-                          onClick={() => setBooksSettings({ ...booksSettings, defaultAlignment: align.id as any })}
-                          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border font-bold text-xs transition-all ${
-                            booksSettings.defaultAlignment === align.id
-                              ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
-                              : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{align.label}</span>
-                        </button>
-                      );
-                    })}
+                  <label className="block font-bold text-white uppercase tracking-wider text-[11px]">
+                    Book Alignment
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={booksSettings.defaultAlignment}
+                      onChange={(e) =>
+                        setBooksSettings({
+                          ...booksSettings,
+                          defaultAlignment: e.target.value as 'left' | 'center' | 'justify' | 'right',
+                        })
+                      }
+                      className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                    >
+                      <option value="justify" className="bg-[#0F0F1E] text-white">Justify</option>
+                      <option value="left" className="bg-[#0F0F1E] text-white">Left</option>
+                      <option value="center" className="bg-[#0F0F1E] text-white">Center</option>
+                      <option value="right" className="bg-[#0F0F1E] text-white">Right</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-amber-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
                   </div>
                 </div>
 
-                {/* Illustrations Density */}
+                {/* Illustrations Density (1, 2, 3 only) */}
                 <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
-                  <span className="block font-bold text-white uppercase tracking-wider text-[11px]">
-                    Illustrations Per Chapter
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {([2, 5, 8, 10] as const).map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        onClick={() => setBooksSettings({ ...booksSettings, imagesPerChapter: num })}
-                        className={`px-3.5 py-2 rounded-xl border font-bold text-xs transition-all ${
-                          booksSettings.imagesPerChapter === num
-                            ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
-                            : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
-                        }`}
-                      >
-                        {num} Images
-                      </button>
-                    ))}
+                  <label className="block font-bold text-white uppercase tracking-wider text-[11px]">
+                    Select Number of Images Per Chapter
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={[1, 2, 3].includes(Number(booksSettings.imagesPerChapter)) ? booksSettings.imagesPerChapter : 2}
+                      onChange={(e) =>
+                        setBooksSettings({
+                          ...booksSettings,
+                          imagesPerChapter: Number(e.target.value) as 1 | 2 | 3,
+                        })
+                      }
+                      disabled={!booksSettings.enableIllustrations}
+                      className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold focus:outline-none focus:border-amber-400 appearance-none cursor-pointer disabled:opacity-40"
+                    >
+                      <option value={1} className="bg-[#0F0F1E] text-white">1 Image per Chapter</option>
+                      <option value={2} className="bg-[#0F0F1E] text-white">2 Images per Chapter</option>
+                      <option value={3} className="bg-[#0F0F1E] text-white">3 Images per Chapter</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-amber-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
                   </div>
                 </div>
               </div>
 
-              {/* Default Illustration Visual Style */}
+              {/* Add Image Generator Toggle & Type Dropdown */}
               <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-white uppercase tracking-wider text-[11px]">
-                    Default Chapter Illustration Style:
+                    Add Image Generator
                   </span>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={booksSettings.enableIllustrations}
-                      onChange={(e) => setBooksSettings({ ...booksSettings, enableIllustrations: e.target.checked })}
-                      className="w-4 h-4 rounded text-amber-500 focus:ring-amber-400"
-                    />
-                    <span className="text-slate-300 font-semibold">Enable AI chapter artwork</span>
-                  </label>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    'cinematic photorealism',
-                    'vintage watercolor',
-                    'cartoons',
-                    'animals',
-                    'futuristic',
-                    'modern world',
-                    'fantasy & mythical',
-                  ].map((style) => (
+                  <div className="flex items-center gap-2">
                     <button
-                      key={style}
                       type="button"
-                      disabled={!booksSettings.enableIllustrations}
-                      onClick={() => setBooksSettings({ ...booksSettings, defaultImageType: style })}
-                      className={`px-3 py-1.5 rounded-xl border font-medium text-xs capitalize transition-all disabled:opacity-40 ${
-                        booksSettings.defaultImageType === style
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-sm'
-                          : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                      onClick={() => setBooksSettings({ ...booksSettings, enableIllustrations: true })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        booksSettings.enableIllustrations
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'
                       }`}
                     >
-                      {style}
+                      Enable
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => setBooksSettings({ ...booksSettings, enableIllustrations: false })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        !booksSettings.enableIllustrations
+                          ? 'bg-rose-500/80 text-white'
+                          : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'
+                      }`}
+                    >
+                      Disable
+                    </button>
+                  </div>
                 </div>
+                {booksSettings.enableIllustrations && (
+                  <div className="space-y-2 pt-1">
+                    <label className="block font-bold text-amber-300 text-[11px] uppercase tracking-wider">
+                      Choose Type of Image:
+                    </label>
+                    <div className="relative max-w-md">
+                      <select
+                        value={booksSettings.defaultImageType}
+                        onChange={(e) => setBooksSettings({ ...booksSettings, defaultImageType: e.target.value })}
+                        className="w-full py-2.5 px-4 pr-10 rounded-xl bg-black/50 border border-white/15 text-white text-xs font-bold capitalize focus:outline-none focus:border-amber-400 appearance-none cursor-pointer"
+                      >
+                        {[
+                          'cinematic photorealism',
+                          'modern world',
+                          'cartoons',
+                          'animals',
+                          'futuristic',
+                          'fantasy & mythical',
+                          'vintage watercolor',
+                        ].map((style) => (
+                          <option key={style} value={style} className="bg-[#0F0F1E] text-white capitalize">
+                            {style}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-amber-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Anti-AI Writing Directive Quality Assurance (Unboxed) */}
@@ -1389,14 +1468,26 @@ export const SettingsModule: React.FC = () => {
           )}
 
           {/* Bottom Save Action */}
-          <div className="pt-4 border-t border-white/10 flex justify-end">
-            <button
-              onClick={handleSaveAll}
-              className="flex items-center gap-2 px-7 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/25 cursor-pointer"
-            >
-              {isSaved ? <Check className="w-4 h-4 text-emerald-300" /> : <Save className="w-4 h-4" />}
-              <span>{isSaved ? 'All Settings Saved!' : 'Save Directive Settings'}</span>
-            </button>
+          <div className="pt-4 border-t border-white/10 flex justify-end gap-3">
+            {activeSection === 'social-links' ? (
+              <button
+                type="button"
+                onClick={() => handleSaveAll(undefined, true)}
+                className="flex items-center gap-2 px-7 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/25 cursor-pointer hover:brightness-110"
+              >
+                <Save className="w-4 h-4" />
+                <span>Save changes</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleSaveAll()}
+                className="flex items-center gap-2 px-7 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/25 cursor-pointer"
+              >
+                {isSaved ? <Check className="w-4 h-4 text-emerald-300" /> : <Save className="w-4 h-4" />}
+                <span>{isSaved ? 'All Settings Saved!' : 'Save Directive Settings'}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

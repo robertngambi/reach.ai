@@ -25,10 +25,9 @@ import { VideoScene, VideoProject } from '../../types';
 export const CreateVideoModule: React.FC = () => {
   const {
     businessInfo,
-    directiveSettings,
-    updateSocialPlatformLink,
     setAttachedAsset,
     setActiveTab,
+    setActiveSettingsSection,
     addToast,
     celebrate,
     incrementStat,
@@ -43,7 +42,6 @@ export const CreateVideoModule: React.FC = () => {
   const [duration, setDuration] = useState(30);
   const [includeMusic, setIncludeMusic] = useState(true);
   const [includeSubtitles, setIncludeSubtitles] = useState(true);
-  const [showSocialLinks, setShowSocialLinks] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -402,85 +400,21 @@ export const CreateVideoModule: React.FC = () => {
             </div>
           </div>
 
-          {/* Auto Video Generation: Paste & Store Social Media Destination Links */}
-          <div className="p-3.5 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-white uppercase tracking-wider">
-                  Auto-Gen Social Media Links
-                </span>
-                <span className="px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">
-                  Stored & Shared
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSocialLinks(!showSocialLinks)}
-                className="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold cursor-pointer"
-              >
-                {showSocialLinks ? '▲ Hide' : '▼ Configure & Paste Links'}
-              </button>
-            </div>
-
-            <p className="text-[11px] text-slate-400">
-              Paste your channels below. Stored links are automatically fetched by Create Post and multi-channel publishing.
-            </p>
-
-            {showSocialLinks && (
-              <div className="space-y-2 pt-1 animate-in fade-in duration-200">
-                {[
-                  { key: 'facebook', label: 'Facebook', icon: '👥', placeholder: 'https://facebook.com/yourbrand' },
-                  { key: 'instagram', label: 'Instagram', icon: '📸', placeholder: 'https://instagram.com/yourbrand' },
-                  { key: 'tiktok', label: 'TikTok', icon: '🎵', placeholder: 'https://tiktok.com/@yourbrand' },
-                  { key: 'youtube', label: 'YouTube', icon: '▶️', placeholder: 'https://youtube.com/@yourbrand' },
-                  { key: 'linkedin', label: 'LinkedIn', icon: '💼', placeholder: 'https://linkedin.com/company/yourbrand' },
-                  { key: 'twitter', label: 'X (Twitter)', icon: '🐦', placeholder: 'https://x.com/yourbrand' },
-                ].map((p) => {
-                  const platformState = (directiveSettings.video.socialPlatforms as any)[p.key] || { enabled: true, url: '' };
-                  return (
-                    <div
-                      key={p.key}
-                      className={`p-2 rounded-xl border transition-all ${
-                        platformState.enabled ? 'bg-white/[0.04] border-cyan-500/30' : 'bg-white/[0.01] border-white/5 opacity-60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 mb-1">
-                        <input
-                          type="checkbox"
-                          checked={platformState.enabled}
-                          onChange={(e) => updateSocialPlatformLink(p.key, platformState.url, e.target.checked)}
-                          className="w-3.5 h-3.5 rounded text-cyan-500 focus:ring-cyan-400"
-                        />
-                        <span className="text-xs font-bold text-white flex items-center gap-1">
-                          <span>{p.icon}</span>
-                          <span>{p.label}</span>
-                        </span>
-                        {platformState.url && (
-                          <span className="ml-auto text-[10px] text-emerald-400 font-mono">Stored</span>
-                        )}
-                      </div>
-                      <input
-                        type="text"
-                        value={platformState.url}
-                        onChange={(e) => updateSocialPlatformLink(p.key, e.target.value, platformState.enabled)}
-                        placeholder={p.placeholder}
-                        className="w-full px-2.5 py-1 rounded-lg bg-black/50 border border-white/10 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-400 font-mono"
-                      />
-                    </div>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    addToast('Links Saved & Stored', 'All social links are stored and synced across video and post modules', 'success');
-                  }}
-                  className="w-full py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md cursor-pointer"
-                >
-                  Save & Sync Stored Links
-                </button>
-              </div>
-            )}
+          {/* Social Links Management Reference (Separated into Settings -> Social Links Management) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs">
+            <span className="text-slate-400">
+              Social destination links are managed in <strong className="text-white">Social Links Management</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSettingsSection('social-links');
+                setActiveTab('settings');
+              }}
+              className="text-cyan-400 hover:text-cyan-300 font-bold cursor-pointer"
+            >
+              Manage Social Links →
+            </button>
           </div>
 
           {/* Toggles */}

@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import confetti from 'canvas-confetti';
 import {
   NavTab,
   GeneratorDirective,
@@ -21,6 +20,8 @@ import {
   BookChapter,
   ChatActionArtifact,
   GeneratedWebsiteProject,
+  SocialLinkEntry,
+  AutoVideoDispatchState,
 } from '../types';
 
 const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
@@ -62,6 +63,8 @@ interface AppContextType {
   setActiveTab: (tab: NavTab) => void;
   activeDirective: GeneratorDirective;
   setActiveDirective: (directive: GeneratorDirective) => void;
+  requestedImageCategory: 'logo' | 'ad-banner' | 'flyers' | 'book-cover' | 'business-cards' | 'brochures' | null;
+  setRequestedImageCategory: (cat: 'logo' | 'ad-banner' | 'flyers' | 'book-cover' | 'business-cards' | 'brochures' | null) => void;
   activeSettingsSection: SettingsSectionId;
   setActiveSettingsSection: (section: SettingsSectionId) => void;
   
@@ -91,6 +94,11 @@ interface AppContextType {
   directiveSettings: DirectiveSettings;
   setDirectiveSettings: React.Dispatch<React.SetStateAction<DirectiveSettings>>;
   updateSocialPlatformLink: (platformKey: string, url: string, enabled?: boolean) => void;
+  socialLinksList: SocialLinkEntry[];
+  updateSocialLinksList: (list: SocialLinkEntry[]) => void;
+  addCustomSocialLink: (name: string, url: string) => void;
+  updateVideoAutoDispatch: (partial: Partial<AutoVideoDispatchState>) => void;
+  subscribeAutoVideoDispatch: (videosPerDay: 1 | 2 | 4 | 6, paymentMethod: 'card' | 'google-pay' | 'paypal') => void;
 
   // Leads & Outreach
   leads: Lead[];
@@ -238,6 +246,8 @@ const defaultDirectiveSettings: DirectiveSettings = {
   },
   video: {
     visualEra: 'Modern world',
+    instantFormat: 'Cinematic',
+    instantDuration: '30s',
     autoGenerateEnabled: true,
     dailyBatchCount: 3,
     scheduleTime: 'Day',
@@ -248,6 +258,32 @@ const defaultDirectiveSettings: DirectiveSettings = {
       youtube: { enabled: true, url: 'https://youtube.com/@agentreach' },
       linkedin: { enabled: true, url: 'https://linkedin.com/company/agentreach-ai' },
       twitter: { enabled: false, url: 'https://x.com/agentreach' },
+    },
+    socialLinksList: [
+      { id: 'facebook', name: 'Facebook', url: 'https://facebook.com/agentreach.official', enabled: true },
+      { id: 'instagram', name: 'Instagram', url: 'https://instagram.com/agentreach.growth', enabled: true },
+      { id: 'tiktok', name: 'TikTok', url: 'https://tiktok.com/@agentreach', enabled: true },
+      { id: 'youtube', name: 'YouTube', url: 'https://youtube.com/@agentreach', enabled: true },
+      { id: 'linkedin', name: 'LinkedIn', url: 'https://linkedin.com/company/agentreach-ai', enabled: true },
+      { id: 'twitter', name: 'X (Twitter)', url: 'https://x.com/agentreach', enabled: false },
+    ],
+    autoDispatch: {
+      trialStartedAt: new Date().toISOString(),
+      trialVideosGenerated: 0,
+      lastTrialVideoAt: null,
+      isSubscribed: false,
+      subscriptionPlanVideosPerDay: 1,
+      subscriptionPrice: 2.8,
+      subscriptionStartedAt: null,
+      subscriptionExpiresAt: null,
+      isActive: false,
+      videoScene: 'Modern day world',
+      actionPrompt: '',
+      videosPerDay: 1,
+      duration: '1min',
+      timeFrame: 'daytime',
+      selectedPlatforms: [],
+      paymentMethod: 'card',
     },
   },
   brochure: {
@@ -468,30 +504,30 @@ const initialActivityProjects: ActivityProject[] = [
     tags: ['Explainer', '1min', 'Puck Voice'],
     metrics: [{ label: 'Duration', value: '1min' }, { label: 'Scenes', value: 3 }],
   },
-  // 5. Create Brochure Location
+  // 5. Brochure Folios (Inside Images Directory)
   {
     id: 'act-brochure-1',
-    directive: 'create-brochure',
+    directive: 'create-image',
     title: 'Executive Tri-Fold Brand & Services Folio',
     description: 'Print-ready marketing brochure featuring 3 service pillars, client testimonials, ROI stats, and contact QR code.',
     prompt: 'Marketing brochure for AgentReach AI customer discovery engine',
     timestamp: '50 mins ago',
     createdAt: '2026-10-12 09:30',
     status: 'Completed',
-    tags: ['Tri-Fold', 'Print-Ready', 'Brand Colors', 'PDF Export'],
+    tags: ['Brochures', 'Tri-Fold', 'Print-Ready', 'PDF Export'],
     metrics: [{ label: 'Format', value: 'Tri-Fold' }, { label: 'Key Pillars', value: 3 }, { label: 'Print Mode', value: 'CMYK / 300 DPI' }],
     preview: { template: 'Tri-Fold' },
   },
   {
     id: 'act-brochure-2',
-    directive: 'create-brochure',
+    directive: 'create-image',
     title: 'Modern Product One-Pager & Flyer',
     description: 'Sleek bi-fold sales leave-behind with high-contrast value proposition and executive summary.',
     prompt: 'Bi-fold leave-behind sheet for enterprise pitches',
     timestamp: '2 days ago',
     createdAt: '2026-10-10 11:00',
     status: 'Completed',
-    tags: ['Bi-Fold', 'Sales Collateral'],
+    tags: ['Brochures', 'Bi-Fold', 'Sales Collateral'],
     metrics: [{ label: 'Template', value: 'Bi-Fold' }],
   },
   // 6. Create Apps Location
@@ -702,8 +738,21 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<NavTab>('studio');
-  const [activeDirective, setActiveDirective] = useState<GeneratorDirective>('create-leads');
+  const [activeDirectiveState, setActiveDirectiveState] = useState<GeneratorDirective>('create-leads');
+  const [requestedImageCategory, setRequestedImageCategory] = useState<
+    'logo' | 'ad-banner' | 'flyers' | 'book-cover' | 'business-cards' | 'brochures' | null
+  >(null);
   const [activeSettingsSection, setActiveSettingsSection] = useState<SettingsSectionId>('create-video');
+
+  const setActiveDirective = (directive: GeneratorDirective) => {
+    if (directive === 'create-brochure') {
+      setActiveDirectiveState('create-image');
+      setRequestedImageCategory('brochures');
+    } else {
+      setActiveDirectiveState(directive);
+    }
+  };
+  const activeDirective = activeDirectiveState;
 
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -733,6 +782,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ...defaultDirectiveSettings.video.socialPlatforms,
               ...(parsed.video?.socialPlatforms || {}),
             },
+            socialLinksList:
+              Array.isArray(parsed.video?.socialLinksList) && parsed.video.socialLinksList.length > 0
+                ? parsed.video.socialLinksList
+                : defaultDirectiveSettings.video.socialLinksList,
+            autoDispatch: {
+              ...defaultDirectiveSettings.video.autoDispatch!,
+              ...(parsed.video?.autoDispatch || {}),
+            },
+          },
+          books: {
+            ...defaultDirectiveSettings.books,
+            ...(parsed.books || {}),
+            imagesPerChapter: [1, 2, 3].includes(Number(parsed.books?.imagesPerChapter))
+              ? (Number(parsed.books?.imagesPerChapter) as 1 | 2 | 3)
+              : 2,
           },
         };
       }
@@ -759,24 +823,114 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [businessInfo]);
 
-  const updateSocialPlatformLink = (platformKey: string, url: string, enabled?: boolean) => {
+  const socialLinksList: SocialLinkEntry[] =
+    directiveSettings.video.socialLinksList && directiveSettings.video.socialLinksList.length > 0
+      ? directiveSettings.video.socialLinksList
+      : defaultDirectiveSettings.video.socialLinksList!;
+
+  const updateSocialLinksList = (list: SocialLinkEntry[]) => {
     setDirectiveSettings((prev) => {
-      const currentPlatform = (prev.video.socialPlatforms as any)[platformKey] || { enabled: true, url: '' };
-      const updated = {
+      const nextPlatforms: Record<string, { enabled: boolean; url: string }> = {
+        ...prev.video.socialPlatforms,
+      };
+      list.forEach((item) => {
+        nextPlatforms[item.id] = { enabled: item.enabled, url: item.url };
+      });
+      return {
         ...prev,
         video: {
           ...prev.video,
+          socialLinksList: list,
+          socialPlatforms: nextPlatforms as typeof prev.video.socialPlatforms,
+        },
+      };
+    });
+  };
+
+  const addCustomSocialLink = (name: string, url: string) => {
+    const cleanName = name.trim();
+    const cleanUrl = url.trim();
+    if (!cleanName) return;
+    const id =
+      cleanName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || `social-${Date.now()}`;
+    const uniqueId = socialLinksList.some((item) => item.id === id) ? `${id}-${Date.now().toString(36)}` : id;
+    const nextList: SocialLinkEntry[] = [
+      ...socialLinksList,
+      { id: uniqueId, name: cleanName, url: cleanUrl, enabled: true, isCustom: true },
+    ];
+    updateSocialLinksList(nextList);
+  };
+
+  const updateSocialPlatformLink = (platformKey: string, url: string, enabled?: boolean) => {
+    setDirectiveSettings((prev) => {
+      const currentPlatform = (prev.video.socialPlatforms as any)[platformKey] || { enabled: true, url: '' };
+      const nextEnabled = enabled !== undefined ? enabled : currentPlatform.enabled;
+      const currentList = prev.video.socialLinksList || defaultDirectiveSettings.video.socialLinksList!;
+      const existsInList = currentList.some((item) => item.id === platformKey);
+      const nextList = existsInList
+        ? currentList.map((item) =>
+            item.id === platformKey ? { ...item, url, enabled: nextEnabled } : item
+          )
+        : [
+            ...currentList,
+            { id: platformKey, name: platformKey, url, enabled: nextEnabled, isCustom: true },
+          ];
+
+      return {
+        ...prev,
+        video: {
+          ...prev.video,
+          socialLinksList: nextList,
           socialPlatforms: {
             ...prev.video.socialPlatforms,
             [platformKey]: {
               ...currentPlatform,
               url,
-              enabled: enabled !== undefined ? enabled : currentPlatform.enabled,
+              enabled: nextEnabled,
             },
           },
         },
       };
-      return updated;
+    });
+  };
+
+  const updateVideoAutoDispatch = (partial: Partial<AutoVideoDispatchState>) => {
+    setDirectiveSettings((prev) => ({
+      ...prev,
+      video: {
+        ...prev.video,
+        autoDispatch: {
+          ...defaultDirectiveSettings.video.autoDispatch!,
+          ...(prev.video.autoDispatch || {}),
+          ...partial,
+        },
+      },
+    }));
+  };
+
+  const subscribeAutoVideoDispatch = (
+    videosPerDay: 1 | 2 | 4 | 6,
+    paymentMethod: 'card' | 'google-pay' | 'paypal'
+  ) => {
+    const priceMap: Record<1 | 2 | 4 | 6, number> = {
+      1: 2.8,
+      2: 5.2,
+      4: 10.0,
+      6: 14.8,
+    };
+    const now = Date.now();
+    const expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+    updateVideoAutoDispatch({
+      isSubscribed: true,
+      subscriptionPlanVideosPerDay: videosPerDay,
+      videosPerDay,
+      subscriptionPrice: priceMap[videosPerDay],
+      subscriptionStartedAt: new Date(now).toISOString(),
+      subscriptionExpiresAt: expiresAt,
+      paymentMethod,
     });
   };
   const [isAnalyzingSite, setIsAnalyzingSite] = useState(false);
@@ -925,12 +1079,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const celebrate = () => {
-    confetti({
-      particleCount: 80,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ['#6366F1', '#8B5CF6', '#EC4899', '#22D3EE'],
-    });
+    // Particle flecks celebration effect disabled platform-wide
   };
 
   const addToast = (title: string, description?: string, type: ToastMessage['type'] = 'success') => {
@@ -1558,7 +1707,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       image: 'create-image',
       post: 'create-post',
       video: 'create-video',
-      brochure: 'create-brochure',
+      brochure: 'create-image',
       app: 'create-apps',
       website: 'create-websites',
       book: 'create-books',
@@ -1757,7 +1906,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveDirective('create-video');
       } else if (data.intent === 'create_brochure') {
         setActiveTab('studio');
-        setActiveDirective('create-brochure');
+        setActiveDirective('create-image');
+        setRequestedImageCategory('brochures');
       }
     } catch (err) {
       console.error('Chat error:', err);
@@ -1766,7 +1916,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         {
           id: `msg-${Date.now() + 1}`,
           sender: 'agent',
-          text: "I'm right here! You can use the top directive buttons to Create Leads, Images, Posts, Videos, or Brochures.",
+          text: "I'm right here! You can use the top directive buttons to Create Leads, Images, Posts, or Videos.",
           timestamp: 'Just now',
           suggestedActions: ['Create Leads', 'Create Image', 'Create Post', 'Create Video'],
         },
@@ -1783,6 +1933,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveTab,
         activeDirective,
         setActiveDirective,
+        requestedImageCategory,
+        setRequestedImageCategory,
         activeSettingsSection,
         setActiveSettingsSection,
         theme,
@@ -1797,6 +1949,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         directiveSettings,
         setDirectiveSettings,
         updateSocialPlatformLink,
+        socialLinksList,
+        updateSocialLinksList,
+        addCustomSocialLink,
+        updateVideoAutoDispatch,
+        subscribeAutoVideoDispatch,
         isAnalyzingSite,
         setIsAnalyzingSite,
         loadSamplePreset,

@@ -29,7 +29,7 @@ export const CreatePostModule: React.FC = () => {
     businessInfo,
     directiveSettings,
     setActiveTab,
-    setActiveDirective,
+    setActiveSettingsSection,
     addToast,
     celebrate,
     incrementStat,
@@ -184,21 +184,21 @@ export const CreatePostModule: React.FC = () => {
               </span>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-indigo-950/30 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-slate-300">
+            <div className="py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-slate-300">
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="font-semibold text-white">Fetched Destination Links:</span>
-                <span className="text-slate-400">Synced from Video Auto-Gen config</span>
+                <span className="text-slate-400">Synced from Social Links Management</span>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab('studio');
-                  setActiveDirective('create-video');
+                  setActiveSettingsSection('social-links');
+                  setActiveTab('settings');
                 }}
                 className="text-cyan-400 hover:text-cyan-300 font-semibold text-left cursor-pointer"
               >
-                Configure in Video Generator →
+                Manage Social Links →
               </button>
             </div>
 

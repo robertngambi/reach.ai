@@ -424,25 +424,47 @@ app.post('/api/send-email', async (req, res) => {
 // -------------------------------------------------------------
 app.post('/api/generate-post', async (req, res) => {
   try {
-    const { platform = 'linkedin', topic, tone = 'Engaging', includeHashtags = true, businessInfo } = req.body;
+    const {
+      platform = 'linkedin',
+      topic,
+      tone = 'Engaging',
+      includeHashtags = true,
+      businessInfo,
+      documentText = '',
+      documentName = '',
+      attachedImageNames = [],
+    } = req.body;
 
     if (!ai) {
-      return res.json(getFallbackSocialPost(platform, topic, businessInfo));
+      return res.json(
+        getFallbackSocialPost(platform, topic, businessInfo, documentText, documentName, attachedImageNames)
+      );
     }
+
+    const attachedDocsSection = documentText
+      ? `\nAttached Document (${documentName || 'Product/Service Brief'}):\n"${String(documentText).slice(0, 1800)}"\n`
+      : '';
+    const attachedImgsSection =
+      Array.isArray(attachedImageNames) && attachedImageNames.length > 0
+        ? `\nAttached Images Included With Post: ${attachedImageNames.join(', ')}\n`
+        : '';
 
     const prompt = `You are a viral social media strategist.
 Create a top-performing post tailored specifically for platform: "${platform.toUpperCase()}".
-Topic: "${topic || 'Announcing our marketing breakthroughs'}"
+User Instruction / Topic: "${topic || 'Announcing our product & marketing highlights'}"
 Brand/Product: ${businessInfo?.companyName || 'AgentReach'} - ${businessInfo?.valueProposition || 'Marketing AI Agent'}
 Tone: ${tone}
-Include Hashtags: ${includeHashtags}
+Include Hashtags: ${includeHashtags}${attachedDocsSection}${attachedImgsSection}
 
-Platform nuances to respect:
-- LinkedIn: Strong hook, line breaks for readability, career/business insights, professional CTA.
-- Instagram: Visual caption, lifestyle/brand story, spacing, aesthetic vibe, hashtags.
-- X/Twitter: Punchy, high-impact hook under 280 characters, strong opinions or data stat.
-- Facebook: Community focused, conversational, question at the end to prompt replies.
-- TikTok: Hook, visual video script prompt, engaging caption and audio vibe.
+Rules:
+- If the user asks for "few words", "short", or "brief", keep the caption very concise (15-35 words max).
+- Ground the post content in the attached document context and visual media when provided.
+- Platform nuances:
+  - LinkedIn: Clear hook, readable spacing, strong CTA.
+  - Instagram: Visual story caption, crisp pacing, hashtags.
+  - X/Twitter: Punchy under 240 characters.
+  - Facebook: Conversational & engaging.
+  - TikTok: Hook + concise visual caption.
 
 Return ONLY JSON:
 {
@@ -455,17 +477,36 @@ Return ONLY JSON:
   "estimatedReachScore": 94
 }`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: prompt,
-      config: { responseMimeType: 'application/json' },
-    });
+    const result = await callGeminiWithTimeout(
+      async () => {
+        const response = await ai!.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: prompt,
+          config: { responseMimeType: 'application/json' },
+        });
+        const parsed = extractJSON(response.text || '{}');
+        if (!parsed || !parsed.caption) {
+          return getFallbackSocialPost(platform, topic, businessInfo, documentText, documentName, attachedImageNames);
+        }
+        return parsed;
+      },
+      () => getFallbackSocialPost(platform, topic, businessInfo, documentText, documentName, attachedImageNames),
+      7000
+    );
 
-    const parsed = extractJSON(response.text || '{}');
-    res.json(parsed);
+    res.json(result);
   } catch (error) {
     console.error('Error in /api/generate-post:', error);
-    res.json(getFallbackSocialPost(req.body.platform, req.body.topic, req.body.businessInfo));
+    res.json(
+      getFallbackSocialPost(
+        req.body.platform,
+        req.body.topic,
+        req.body.businessInfo,
+        req.body.documentText,
+        req.body.documentName,
+        req.body.attachedImageNames
+      )
+    );
   }
 });
 
@@ -653,6 +694,9 @@ let videoCloudWorkerState = {
   visualEra: 'Modern world',
   dailyBatchCount: 3,
   scheduleTime: 'Day',
+  duration: '1min',
+  actionPrompt: '',
+  platforms: ['facebook', 'instagram', 'tiktok'] as string[],
   serverDaemonActive: true,
   lastRunTimestamp: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
   nextScheduledRun: new Date(Date.now() + 1000 * 60 * 60 * 3.5).toISOString(),
@@ -665,11 +709,14 @@ let videoCloudWorkerState = {
 };
 
 app.post('/api/video-automation/toggle', (req, res) => {
-  const { enabled, visualEra, dailyBatchCount, scheduleTime } = req.body;
+  const { enabled, visualEra, dailyBatchCount, scheduleTime, duration, actionPrompt, platforms } = req.body;
   if (enabled !== undefined) videoCloudWorkerState.enabled = Boolean(enabled);
   if (visualEra) videoCloudWorkerState.visualEra = visualEra;
   if (dailyBatchCount) videoCloudWorkerState.dailyBatchCount = dailyBatchCount;
   if (scheduleTime) videoCloudWorkerState.scheduleTime = scheduleTime;
+  if (duration) videoCloudWorkerState.duration = duration;
+  if (actionPrompt !== undefined) videoCloudWorkerState.actionPrompt = String(actionPrompt);
+  if (Array.isArray(platforms)) videoCloudWorkerState.platforms = platforms;
   videoCloudWorkerState.nextScheduledRun = new Date(Date.now() + 1000 * 60 * 60 * 3).toISOString();
   videoCloudWorkerState.serverDaemonActive = true;
   res.json({ success: true, state: videoCloudWorkerState });
@@ -1259,17 +1306,23 @@ Return ONLY valid JSON matching:
   ]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: aiPrompt,
-      config: { responseMimeType: 'application/json' },
-    });
-
-    const parsed = extractJSON(response.text || '{}');
-    if (!parsed || !parsed.suggestedTitles) {
-      return res.json(getFallbackBookConcept(genre, finalFocus, businessInfo));
-    }
-    res.json(parsed);
+    const result = await callGeminiWithTimeout(
+      async () => {
+        const response = await ai!.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: aiPrompt,
+          config: { responseMimeType: 'application/json' },
+        });
+        const parsed = extractJSON(response.text || '{}');
+        if (!parsed || !parsed.suggestedTitles) {
+          return getFallbackBookConcept(genre, finalFocus, businessInfo);
+        }
+        return parsed;
+      },
+      () => getFallbackBookConcept(genre, finalFocus, businessInfo),
+      5000
+    );
+    res.json(result);
   } catch (error) {
     console.error('Error in /api/generate-book-concept:', error);
     res.json(getFallbackBookConcept(req.body.genre || 'fiction', req.body.focus, req.body.businessInfo));
@@ -1315,17 +1368,23 @@ Return ONLY valid JSON matching:
   ]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: aiPrompt,
-      config: { responseMimeType: 'application/json' },
-    });
-
-    const parsed = extractJSON(response.text || '{}');
-    if (!parsed || !parsed.chapters || !Array.isArray(parsed.chapters)) {
-      return res.json(getFallbackBookLayout(genre, focus, bookTitle, bookSub, count));
-    }
-    res.json(parsed);
+    const result = await callGeminiWithTimeout(
+      async () => {
+        const response = await ai!.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: aiPrompt,
+          config: { responseMimeType: 'application/json' },
+        });
+        const parsed = extractJSON(response.text || '{}');
+        if (!parsed || !parsed.chapters || !Array.isArray(parsed.chapters)) {
+          return getFallbackBookLayout(genre, focus, bookTitle, bookSub, count);
+        }
+        return parsed;
+      },
+      () => getFallbackBookLayout(genre, focus, bookTitle, bookSub, count),
+      5000
+    );
+    res.json(result);
   } catch (error) {
     console.error('Error in /api/generate-book-layout:', error);
     res.json(getFallbackBookLayout(req.body.genre, req.body.focus, req.body.title, req.body.subtitle, req.body.chapterCount));
@@ -1351,7 +1410,7 @@ app.post('/api/generate-book-chapter', async (req, res) => {
       alignment = 'justify',
     } = req.body;
 
-    const count = [2, 5, 8, 10].includes(Number(imagesPerChapter)) ? Number(imagesPerChapter) : 2;
+    const count = [1, 2, 3].includes(Number(imagesPerChapter)) ? Number(imagesPerChapter) : 2;
 
     if (!ai) {
       return res.json(
@@ -1416,15 +1475,55 @@ Return ONLY valid JSON:
   }
 }`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: aiPrompt,
-      config: { responseMimeType: 'application/json' },
-    });
+    const result = await callGeminiWithTimeout(
+      async () => {
+        const response = await ai!.models.generateContent({
+          model: 'gemini-3.8-flash',
+          contents: aiPrompt,
+          config: { responseMimeType: 'application/json' },
+        });
 
-    const parsed = extractJSON(response.text || '{}');
-    if (!parsed || !parsed.content) {
-      return res.json(
+        const parsed = extractJSON(response.text || '{}');
+        if (!parsed || !parsed.content) {
+          return getFallbackChapterContent(
+            genre,
+            bookTitle,
+            bookSubtitle,
+            chapterNumber,
+            chapterTitle,
+            outline,
+            userPromptNotes,
+            enableImageGeneration,
+            count,
+            imageType
+          );
+        }
+
+        if (!parsed.subtitle) {
+          parsed.subtitle = `Where the currents of destiny and consequence converge`;
+        }
+
+        // Attach high-res curated thematic URLs to generated image slots
+        if (enableImageGeneration) {
+          const thematicImages = getThematicImagesForChapter(genre, imageType, chapterTitle, count, chapterNumber, outline, userPromptNotes);
+          if (Array.isArray(parsed.images) && parsed.images.length > 0) {
+            parsed.images = parsed.images.slice(0, count).map((img: any, idx: number) => ({
+              id: `img-ch${chapterNumber}-${idx + 1}`,
+              url: thematicImages[idx]?.url || thematicImages[0].url,
+              caption: img.caption ? `${chapterTitle} — ${img.caption}` : (thematicImages[idx]?.caption || `${chapterTitle} — Scene ${idx + 1}`),
+              prompt: img.prompt || thematicImages[idx]?.prompt || 'Book artwork',
+              placement: img.placement || thematicImages[idx]?.placement || `Scene ${idx + 1}`,
+            }));
+          } else {
+            parsed.images = thematicImages;
+          }
+        } else {
+          parsed.images = [];
+        }
+
+        return parsed;
+      },
+      () =>
         getFallbackChapterContent(
           genre,
           bookTitle,
@@ -1436,33 +1535,11 @@ Return ONLY valid JSON:
           enableImageGeneration,
           count,
           imageType
-        )
-      );
-    }
+        ),
+      10000
+    );
 
-    if (!parsed.subtitle) {
-      parsed.subtitle = `Where the currents of destiny and consequence converge`;
-    }
-
-    // Attach high-res curated thematic URLs to generated image slots
-    if (enableImageGeneration) {
-      const thematicImages = getThematicImagesForChapter(genre, imageType, chapterTitle, count, chapterNumber, outline, userPromptNotes);
-      if (Array.isArray(parsed.images) && parsed.images.length > 0) {
-        parsed.images = parsed.images.slice(0, count).map((img: any, idx: number) => ({
-          id: `img-ch${chapterNumber}-${idx + 1}`,
-          url: thematicImages[idx]?.url || thematicImages[0].url,
-          caption: img.caption ? `${chapterTitle} — ${img.caption}` : (thematicImages[idx]?.caption || `${chapterTitle} — Scene ${idx + 1}`),
-          prompt: img.prompt || thematicImages[idx]?.prompt || 'Book artwork',
-          placement: img.placement || thematicImages[idx]?.placement || `Scene ${idx + 1}`,
-        }));
-      } else {
-        parsed.images = thematicImages;
-      }
-    } else {
-      parsed.images = [];
-    }
-
-    res.json(parsed);
+    res.json(result);
   } catch (error) {
     console.error('Error in /api/generate-book-chapter:', error);
     res.json(
@@ -2035,17 +2112,62 @@ function getMarketingImageVariations(prompt: string, style: string, aspectRatio:
   return images;
 }
 
-function getFallbackSocialPost(platform: string, topic?: string, businessInfo?: any) {
+function getFallbackSocialPost(
+  platform: string,
+  topic?: string,
+  businessInfo?: any,
+  documentText?: string,
+  documentName?: string,
+  attachedImageNames?: string[]
+) {
   const brand = businessInfo?.companyName || 'AgentReach';
-  const subject = topic || 'How AI is replacing manual outreach forever';
+  const docSnippet = (documentText || '').trim().replace(/\s+/g, ' ').slice(0, 180);
+  const topicLower = (topic || '').toLowerCase();
+  const wantsFewWords =
+    topicLower.includes('few words') ||
+    topicLower.includes('short') ||
+    topicLower.includes('brief') ||
+    topicLower.includes('concise');
+
+  const mediaNote =
+    Array.isArray(attachedImageNames) && attachedImageNames.length > 0
+      ? ` Featuring ${attachedImageNames.join(' & ')}.`
+      : '';
+
+  if (wantsFewWords) {
+    const core = docSnippet
+      ? docSnippet.split(/[.!?]/)[0].trim()
+      : topic?.trim() || `${brand}: Built for modern teams.`;
+    return {
+      hook: core,
+      caption: `${core}${mediaNote} Learn more with ${brand}.`,
+      hashtags: ['#Featured', `#${brand.replace(/[^a-zA-Z0-9]/g, '') || 'Brand'}`, '#Launch'],
+      bestTimeToPost: 'Tuesday 9:15 AM EST',
+      callToAction: `Explore ${brand} today.`,
+      suggestedImagePrompt: 'Clean minimalist product showcase on architectural stone.',
+      estimatedReachScore: 93,
+    };
+  }
+
+  if (docSnippet) {
+    return {
+      hook: `Introducing highlights from ${documentName || brand}`,
+      caption: `${docSnippet}${docSnippet.length >= 180 ? '…' : ''}\n\nDiscover how ${brand} delivers reliable quality and measurable value.${mediaNote ? `\n\nVisuals included:${mediaNote}` : ''}\n\nReach out today to get started.`,
+      hashtags: ['#ProductHighlight', '#Growth', '#Quality', `#${brand.replace(/[^a-zA-Z0-9]/g, '') || 'Brand'}`],
+      bestTimeToPost: 'Tuesday 9:15 AM EST',
+      callToAction: `Visit ${businessInfo?.contactInfo?.website || 'our website'} for full details.`,
+      suggestedImagePrompt: 'Clean editorial product presentation.',
+      estimatedReachScore: 92,
+    };
+  }
 
   return {
-    hook: `Stop spending 20 hours a week finding customers. 🛑`,
-    caption: `Most founders fail at outbound for one simple reason:\n\nThey waste 80% of their energy prospecting, verifying emails, and rewriting copy that gets ignored.\n\nWith ${brand}, the game changes:\n✨ 1-click customer discovery from any URL\n🎯 Verified decision-maker emails with 95%+ deliverability\n⚡ Hyper-personalized outreach that actually gets responses\n🎨 Instant social posts, brochures, and video ads\n\nScale your customer acquisition on autopilot. What is your biggest challenge with outbound right now? Drop it below 👇`,
-    hashtags: ['#B2BMarketing', '#CustomerAcquisition', '#GrowthHacking', '#AIAgents', '#FounderLife'],
-    bestTimeToPost: 'Tuesday 9:15 AM EST (Peak Engagement)',
-    callToAction: `Visit the link in bio to run a free scan of your business today.`,
-    suggestedImagePrompt: 'Clean minimalist 3D glass card showing a skyrocketing conversion metric line graph with soft purple lighting.',
+    hook: `Elevate your workflow with ${brand}`,
+    caption: `${topic || `Discover how ${brand} helps modern teams move faster with fewer manual steps.`}${mediaNote ? `\n\nAttached visual showcase:${mediaNote}` : ''}\n\nExplore our latest solutions and see the difference firsthand.`,
+    hashtags: ['#Growth', '#Innovation', '#Business', `#${brand.replace(/[^a-zA-Z0-9]/g, '') || 'Brand'}`],
+    bestTimeToPost: 'Tuesday 9:15 AM EST',
+    callToAction: `Visit the link in bio to learn more.`,
+    suggestedImagePrompt: 'Clean editorial brand showcase with balanced typography.',
     estimatedReachScore: 92,
   };
 }
@@ -2904,7 +3026,8 @@ function getFallbackBookConcept(genre: string = 'fiction', focus?: string, busin
 }
 
 function getFallbackBookLayout(genre: string = 'fiction', focus?: string, title?: string, subtitle?: string, chapterCount: number = 5) {
-  const count = [5, 10, 15, 20, 25, 30].includes(chapterCount) ? chapterCount : 5;
+  const numCount = Number(chapterCount);
+  const count = [5, 10, 15, 20, 25, 30].includes(numCount) ? numCount : 5;
   const bookTitle = title || 'The Silent Horizon';
 
   const chapterArchetypes = [
@@ -3358,7 +3481,7 @@ function getThematicImagesForChapter(
   ];
 
   const results = [];
-  const safeCount = Math.min(Math.max(count, 2), 10);
+  const safeCount = Math.min(Math.max(count, 1), 10);
   const poolLen = selectedPool.length;
 
   // Chapter-specific offset guarantees each chapter or part has its own distinct images generated based on its context
